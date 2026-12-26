@@ -2,9 +2,11 @@
 
 **Was passiert mit der Wiese, wenn die Hummeln verschwinden?** Eine interaktive 3D-Welt im Browser, in der Kinder und Erwachsene ausprobieren, wie zehn Arten voneinander abhängen.
 
+### [▶ Jetzt im Browser spielen](https://matrixweber.github.io/netzwerk-des-lebens/)
+
 ![Die 3D-Wiese in der Kinderansicht](docs/bilder/kinderansicht.jpg)
 
-*In English: an interactive 3D meadow built with Three.js that shows how ten species depend on each other. Children solve small research tasks, change the weather and fly along with a bumblebee, a ladybird or a moth. It runs offline as a single HTML file. The interface is in German.*
+*In English: an interactive 3D meadow built with Three.js that shows how ten species depend on each other. Children solve small research tasks, change the weather and fly along with a bumblebee, a ladybird or a moth. It runs offline as a single HTML file. The interface is in German. [Play it here](https://matrixweber.github.io/netzwerk-des-lebens/).*
 
 > **Vereinfachtes Lernmodell, keine Vorhersage.** Prozentwerte und die Stärke der Verbindungen sind für das Lernen gewählt, nicht gemessen. Echte Natur ist viel größer.
 
@@ -41,7 +43,9 @@
 
 ## Starten
 
-Benötigt [Node.js](https://nodejs.org) 22 (ab 22.12) oder 24 und einen aktuellen Browser mit WebGL 2.
+Am einfachsten [direkt im Browser](https://matrixweber.github.io/netzwerk-des-lebens/), ohne Installation. Nötig ist ein aktueller Browser mit WebGL 2.
+
+Wer die App selbst bauen möchte, benötigt [Node.js](https://nodejs.org) 22 (ab 22.12) oder 24.
 
 ```sh
 git clone https://github.com/MatrixWeber/netzwerk-des-lebens.git
@@ -61,7 +65,7 @@ npm test        # Gleichgewicht, Kettenreaktionen, Aufträge und Flugbahnen
 
 ## Datenschutz
 
-Es gibt kein Konto, keine Werbung und keine Datenübertragung. Altersstufe, Ansicht und Sticker speichert nur der eigene Browser, ohne Namen. Vorgelesen wird nur mit Stimmen, die auf dem Gerät selbst liegen.
+Es gibt kein Konto, keine Werbung, und die App überträgt keine Daten. Die Online-Fassung liegt bei GitHub Pages, dort fallen beim Aufruf wie bei jeder Webseite Zugriffsdaten an. Altersstufe, Ansicht und Sticker speichert nur der eigene Browser, ohne Namen. Vorgelesen wird nur mit Stimmen, die auf dem Gerät selbst liegen.
 
 ## Technik
 
@@ -92,4 +96,8 @@ Die Begriffe des Projekts stehen im [Glossar](GLOSSARY.md), die wichtigste Entsc
 
 ## Dank
 
-Die Idee zur Eichhörnchen-Perspektive stammt von [Squirrel View](https://github.com/Zambrini/squirrel-view-opus-5-6), der Code hier ist eigenständig. Schriften: Young Serif und Alegreya Sans (SIL Open Font License).
+Die Idee zur Eichhörnchen-Perspektive stammt von [Squirrel View](https://github.com/Zambrini/squirrel-view-opus-5-6), der Code hier ist eigenständig.
+
+## Lizenz
+
+[MIT](LICENSE). Die Schriften Young Serif und Alegreya Sans stehen unter der SIL Open Font License.
