@@ -13,8 +13,17 @@
 
     <header>
         <h1>Netzwerk des Lebens</h1>
-        <button id="modell-hinweis" type="button">Vereinfachtes Lernmodell – keine Vorhersage</button>
+        <button id="modell-hinweis" type="button">Vereinfachtes Lernmodell<span class="nur-profi"> – keine Vorhersage</span><span class="nur-kinder">: Echte Natur ist viel größer</span></button>
+        <button id="zur-kinderansicht" class="nur-profi" type="button" data-kind="kinderansicht">Kinderansicht</button>
     </header>
+
+    <div id="kinder" class="nur-kinder">
+        <div id="ecke"></div>
+        <nav id="spiele" aria-label="Spiele"></nav>
+        <div id="werkzeuge" role="group" aria-label="Wetter und Zeit"></div>
+        <p id="ruf" role="status"></p>
+        <section id="tafel" aria-labelledby="tafel-titel" hidden></section>
+    </div>
 
     <aside id="links">
         <details id="arten" class="blatt" open>
@@ -53,6 +62,12 @@
         <div class="lid unten"></div>
         <button id="fahrt-beenden" type="button">Beenden <kbd>Esc</kbd></button>
     </div>
+
+    <dialog id="alter" aria-labelledby="alter-titel">
+        <h2 id="alter-titel">Wie alt bist du?</h2>
+        <div id="stufen"></div>
+        <button type="button" class="leise" data-kind="profi">Ich möchte die Profi-Ansicht mit allen Zahlen</button>
+    </dialog>
 
     <dialog id="hinweis" aria-labelledby="hinweis-titel">
         <h2 id="hinweis-titel">Ein Modell, nicht die Natur</h2>

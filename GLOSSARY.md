@@ -1,6 +1,6 @@
 # Netzwerk des Lebens
 
-Ein vereinfachtes Lernmodell, das Laien ab etwa 12 Jahren zeigt, wie Lebewesen einer mitteleuropäischen Wiese mit Waldrand voneinander abhängen.
+Ein vereinfachtes Lernmodell, das Kindern ab etwa 4 Jahren und erwachsenen Laien zeigt, wie Lebewesen einer mitteleuropäischen Wiese mit Waldrand voneinander abhängen.
 
 ## Language
 
@@ -93,3 +93,25 @@ _Avoid_: Wiederbeleben, hinzufügen
 **Experiment**:
 Eine vorbereitete Ausgangslage aus **Eingriffen** und **Umweltreglern**, die eine typische Kettenreaktion zeigt.
 _Avoid_: Szenario, Level, Mission
+
+### Lernen und Spielen
+
+**Kinderansicht**:
+Die Darstellung des **Lernmodells**, mit der die App beginnt: Gesichter statt Prozentwerten, große Knöpfe und Sätze in der Ich-Form.
+_Avoid_: Kindermodus, einfacher Modus
+
+**Profi-Ansicht**:
+Die Darstellung mit allen Werten, **Umweltreglern** und **Experimenten**.
+_Avoid_: Expertenmodus, Erwachsenenansicht
+
+**Altersstufe**:
+Die gewählte Gruppe (4 bis 6, 7 bis 9 oder 10 bis 13 Jahre). Sie bestimmt Textlänge, Auswahl und Umfang der Spiele, nicht das Verhalten des **Lernmodells**.
+_Avoid_: Level, Schwierigkeitsgrad
+
+**Forscher-Auftrag**:
+Eine geführte Aufgabe der **Kinderansicht**: raten, wen eine Veränderung trifft, zuschauen und den **Lebensraum** retten.
+_Avoid_: Mission, Quiz, Experiment
+
+**Spritzmittel**:
+Das Wort der **Kinderansicht** für **Pestizide**.
+_Avoid_: Gift

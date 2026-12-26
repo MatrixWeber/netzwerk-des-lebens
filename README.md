@@ -2,6 +2,13 @@
 
 Interaktive 3D-Wiese, die zeigt, wie zehn Arten voneinander abhängen. **Vereinfachtes Lernmodell, keine Vorhersage:** Prozentwerte und Verbindungsstärken sind für das Lernen gewählt, nicht gemessen.
 
+## Zwei Ansichten
+
+- **Kinderansicht** (Start): Altersstufe wählen, Tiere antippen, Wetter ändern und Forscher-Aufträge lösen. Gesichter statt Prozentwerten, große Knöpfe für Finger und Maus, auf Wunsch mit Vorlesen. Vorgelesen wird nur mit einer deutschen Stimme, die auf dem Gerät liegt; ohne sie fehlt der Knopf.
+- **Profi-Ansicht** (oben rechts): alle Werte, Regler, Experimente und das Ereignis-Log.
+
+Altersstufe, Ansicht und gelöste Aufträge merkt sich nur der Browser, ohne Namen und ohne Übertragung.
+
 ## Starten
 
 ```sh
@@ -23,6 +30,10 @@ Benötigt einen aktuellen Browser mit WebGL 2. Auf schwacher Grafik verringert d
 - `src/eichhoernchen.js`: Pfoten, Eichel, Vorrat im Bau und Habicht während der Kamerafahrt
 - `src/regen.js`: regelmäßige Schauer, Länge je nach Feuchtigkeit, dazwischen welken Gras und Blumen; bleibt der Regen zu lange aus, verdursten die Arten
 - `src/gestalten.js`: Formen und Zeichnung der Arten, vollständig im Code erzeugt (keine fremden Modelle oder Bilder)
-- `src/main.js`: Bedienung
+- `src/auftraege.js`: Forscher-Aufträge und ihr Ablauf, ohne Browser lauffähig. Die Tests spielen jeden Auftrag am Modell durch.
+- `src/kindertexte.js`: Altersstufen und alle Sätze der Arten
+- `src/kinder.js`: Kinderansicht
+- `src/vorlesen.js`: Sprachausgabe
+- `src/main.js`: Profi-Ansicht, Zeit und Anbindung
 
 Begriffe stehen in [GLOSSARY.md](GLOSSARY.md), die wichtigste Entscheidung in [ADR 0001](docs/adr/0001-bestaende-statt-individuen.md).

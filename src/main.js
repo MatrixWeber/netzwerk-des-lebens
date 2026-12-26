@@ -1,21 +1,24 @@
 import './style.css';
 import { ARTEN, EXPERIMENTE, REGEN, REGLER, VERBINDUNGEN, ZUSTAENDE } from './arten.js';
+import { baueKinder } from './kinder.js';
 import { artVon, Modell } from './modell.js';
 import { wassermangel } from './regen.js';
-import { symbol } from './symbole.js';
+import { gesicht, symbol } from './symbole.js';
 import { erzeugeSzene } from './szene.js';
 
 const $ = (id) => document.getElementById(id);
 const prozent = (b) => `${Math.round(b * 100)} %`;
 const modell = new Modell();
-const ansicht = { auswahl: null, alleLinien: false, pausiert: false };
+// hervor: Verbindungen „von>zu“, die dauerhaft leuchten. steht: Das Modell ruht, die Tiere bewegen sich weiter.
+const ansicht = { auswahl: null, alleLinien: false, pausiert: false, hervor: new Set(), steht: false };
+let kinder = null;
 let tempo = 1;
 let letzteMeldung = 0;
 
 const TEMPI = [[0, '❚❚', 'Pause'], [1, '1×', 'Normales Tempo: eine Woche pro Sekunde'], [4, '4×', 'Vierfaches Tempo'], [12, '12×', 'Zwölffaches Tempo']];
 $('tempo').innerHTML = TEMPI.map(([t, text, titel]) => `<button type="button" data-tempo="${t}" aria-label="${titel}" title="${titel}">${text}</button>`).join('');
 $('artenliste').innerHTML = ARTEN.map(({ id, name }) => `<li><button type="button" data-art="${id}">${symbol(id)}<span class="name">${name}</span><span class="wert"></span><span class="siegel"></span></button></li>`).join('');
-$('marken').innerHTML = ARTEN.map(({ id, name }) => `<button type="button" class="marke" tabindex="-1" data-art="${id}"><span class="ring">${symbol(id)}<span class="siegel"></span></span><span class="schild">${name}</span></button>`).join('');
+$('marken').innerHTML = ARTEN.map(({ id, name }) => `<button type="button" class="marke" tabindex="-1" data-art="${id}"><span class="ring">${symbol(id)}<span class="siegel"></span>${gesicht()}</span><span class="schild">${name}</span></button>`).join('');
 $('regen').insertAdjacentHTML('beforeend', `<div class="gruppe">${symbol('regen')}<b>Regen</b>${Object.entries(REGEN).map(([id, name]) => `<button type="button" data-regen="${id}" aria-label="Regen: ${name}">${name}</button>`).join('')}</div>`);
 $('umwelt').insertAdjacentHTML('beforeend', Object.entries(REGLER).map(([id, r]) => `<label><span>${r.name}</span><output id="wert-${id}"></output><input type="range" id="${id}" data-regler="${id}" min="${r.min}" max="${r.max}" value="${r.start}">${r.hinweis ? `<small>${r.hinweis}</small>` : ''}</label>`).join(''));
 $('experimente').insertAdjacentHTML('beforeend', EXPERIMENTE.map(({ id, name }) => `<button type="button" data-experiment="${id}">${name}</button>`).join(''));
@@ -67,13 +70,13 @@ function beziehungen(titel, liste, seite)
 
 function baueKarte()
 {
-    const id = ansicht.auswahl;
+    const id = kinder?.aktiv ? null : ansicht.auswahl;
     $('karte').hidden = !id;
     document.body.classList.toggle('karte-offen', Boolean(id));
     for (const { id: a } of ARTEN)
     {
         zeilen[a].setAttribute('aria-pressed', String(a === id));
-        marken[a].classList.toggle('gewaehlt', a === id);
+        marken[a].classList.toggle('gewaehlt', a === ansicht.auswahl);
     }
     if (!id) return;
     const art = artVon[id];
@@ -131,7 +134,7 @@ function aktualisiere()
     const moeglich = Boolean(szene?.fahrtMoeglich());
     $('eichhoernchen').disabled = !moeglich;
     setzeText($('eichhoernchen'), moeglich || !szene ? 'Als Eichhörnchen erleben' : 'Ohne Eichen kein Eichhörnchen');
-    const id = ansicht.auswahl;
+    const id = kinder?.aktiv ? null : ansicht.auswahl;
     if (id)
     {
         const weg = modell.bestand[id] === 0;
@@ -145,6 +148,7 @@ function aktualisiere()
         for (const knopf of $('karte').querySelectorAll('[data-eingriff]')) knopf.disabled = (knopf.dataset.eingriff === 'wiederansiedeln') !== weg;
     }
     zeigeMeldungen();
+    kinder?.aktualisiere();
 }
 
 function zeigeMeldungen()
@@ -158,13 +162,15 @@ function zeigeMeldungen()
         li.classList.toggle('eingriff', Boolean(e.eingriff));
         li.innerHTML = `<${e.art ? `button type="button" data-art="${e.art}"` : 'div'}><small>Woche ${e.woche}</small>${e.text}</${e.art ? 'button' : 'div'}>`;
         $('log').prepend(li);
-        if (e.schlechter) szene?.impuls(e);
+        if (e.schlechter && (!kinder?.aktiv || kinder.meldet(e))) szene?.impuls(e);
     }
     while ($('log').children.length > modell.log.length && $('log').lastChild) $('log').lastChild.remove();
 }
 
 function waehle(id)
 {
+    // Im Spiel beantwortet ein Klick auf eine Art die Frage, statt ihre Karte zu öffnen.
+    if (kinder?.aktiv && kinder.faengtAb(id)) return;
     ansicht.auswahl = id;
     baueKarte();
     aktualisiere();
@@ -175,7 +181,7 @@ function waehle(id)
 function passeAnsichtAn()
 {
     const breit = window.innerWidth > 900;
-    szene?.setzeVersatz(breit ? (ansicht.auswahl ? 20 : -130) : 0);
+    szene?.setzeVersatz(!breit ? 0 : kinder?.aktiv ? (kinder.tafelOffen ? 130 : -40) : ansicht.auswahl ? 20 : -130, kinder?.aktiv && kinder.tafelOffen ? 0.2 : 0);
 }
 
 function zeigeRegler()
@@ -261,7 +267,11 @@ function schliesseKarte()
 
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !$('fahrt').hidden) szene.beendeFahrt();
-    else if (e.key === 'Escape' && ansicht.auswahl && !$('hinweis').open) schliesseKarte();
+    else if (e.key === 'Escape' && !document.querySelector('dialog[open]'))
+    {
+        if (kinder.aktiv) kinder.schliesse();
+        else if (ansicht.auswahl) schliesseKarte();
+    }
 });
 $('umwelt').addEventListener('input', (e) => {
     modell.setzeRegler(e.target.dataset.regler, Number(e.target.value));
@@ -286,8 +296,9 @@ catch (fehler)
     $('marken').innerHTML = '<p class="fehler blatt">Die 3D-Ansicht konnte nicht starten. Bitte aktiviere WebGL 2 oder nutze einen aktuellen Browser. Liste, Steuerung und Ereignisse funktionieren trotzdem.</p>';
 }
 window.addEventListener('resize', passeAnsichtAn);
-passeAnsichtAn();
 setzeTempo(1);
+kinder = baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuStart, passeAnsichtAn, setzeText });
+passeAnsichtAn();
 zeigeRegler();
 aktualisiere();
 
@@ -298,8 +309,11 @@ function bild(jetzt)
     // Nach einem Tabwechsel soll die Zeit nicht springen.
     const dt = Math.min(0.1, Math.max(0, (jetzt - zuletzt) / 1000));
     zuletzt = jetzt;
-    modell.wettern(ansicht.pausiert && $('fahrt').hidden ? 0 : dt, tempo);
-    modell.vor(dt * tempo);
+    if (!ansicht.steht)
+    {
+        modell.wettern(ansicht.pausiert && $('fahrt').hidden ? 0 : dt, tempo);
+        modell.vor(dt * tempo);
+    }
     if (jetzt >= naechsteAnzeige)
     {
         naechsteAnzeige = jetzt + 150;

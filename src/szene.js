@@ -605,6 +605,7 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
     let breite = 1;
     let hoehe = 1;
     let versatz = 0;
+    let anheben = 0;
     let uhr = 0;
     let bewegung = 0;
     let blickziel = null;
@@ -681,7 +682,8 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
         for (let i = 0; i < plaetze.length; i++)
         {
             const p = plaetze[i];
-            const lebt = i < sichtbar;
+            // Über 100 % zählt nur ein ganzes Exemplar, sonst wüchse und fiele bei jeder kleinen Schwankung eine Eiche.
+            const lebt = i < d.anzahl ? i < sichtbar : i + 1 <= sichtbar;
             const ziel = lebt ? 1 : 0;
             if (p.leben !== ziel)
             {
@@ -803,7 +805,7 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
             return;
         }
         // Die Szene sitzt in der Mitte der freien Fläche, nicht unter Leisten und Karten.
-        kamera.setViewOffset(breite, hoehe, versatz, breite > 900 ? hoehe * 0.075 : 0, breite, hoehe);
+        kamera.setViewOffset(breite, hoehe, versatz, breite > 900 ? hoehe * 0.075 : hoehe * anheben, breite, hoehe);
     }
     const eichen = gruppen.find((g) => g.id === 'eiche');
     const fahrtMoeglich = () => eichen.gezeigt * eichen.d.anzahl >= HEIMATBAUM + 1;
@@ -841,9 +843,11 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
     groesse();
 
     return {
-        setzeVersatz(px)
+        // hoch: Anteil der Bildhöhe, um den die Szene auf schmalen Geräten nach oben rückt
+        setzeVersatz(px, hoch = 0)
         {
             versatz = px;
+            anheben = hoch;
             groesse();
         },
         blickeAuf(id)
@@ -875,7 +879,7 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
         {
             for (const vb of verbindungen) vb.impulsAb = -Infinity;
         },
-        zeichne(dt, modell, { auswahl, alleLinien, pausiert })
+        zeichne(dt, modell, { auswahl, alleLinien, pausiert, hervor })
         {
             uhr += dt;
             if (++bilder > 0) bilderzeit += dt;
@@ -922,7 +926,7 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
                 const alter = uhr - vb.impulsAb;
                 const impuls = alter < IMPULS_DAUER;
                 const gewaehlt = auswahl && (vb.v.von === auswahl || vb.v.zu === auswahl);
-                const soll = impuls ? 0.95 : gewaehlt ? 0.85 : alleLinien ? (auswahl ? 0.12 : 0.5) : 0;
+                const soll = impuls || hervor.has(`${vb.v.von}>${vb.v.zu}`) ? 0.95 : gewaehlt ? 0.85 : alleLinien ? (auswahl ? 0.12 : 0.5) : 0;
                 vb.deckkraft += (soll - vb.deckkraft) * (1 - Math.exp(-dt * 6));
                 vb.gruppe.visible = !fahrt && vb.deckkraft > 0.02;
                 if (!vb.gruppe.visible) continue;

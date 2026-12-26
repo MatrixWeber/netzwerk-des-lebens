@@ -191,3 +191,124 @@ dialog button { background: var(--tinte); color: var(--papier); }
     *, *::before, *::after { animation: none !important; transition: none !important; }
     .marke[data-zustand='gekippt'] .ring { box-shadow: 0 0 0 6px rgb(224 60 32 / 60%); }
 }
+
+/* Kinderansicht: ausgeschnittene Papierformen, große Flächen, wenig Text */
+body:not(.kinder-an) .nur-kinder, .kinder-an :is(.nur-profi, #links, #pult, #karte) { display: none !important; }
+#zur-kinderansicht { margin: 6px 0 0 6px; padding: 3px 10px; border-radius: 3px; background: var(--moos); color: var(--papier); font-size: 14px; }
+.kinder-an { --sonne: #f3b43a; --wasser: #2f6690; --form: 20px 26px 18px 28px / 26px 18px 28px 20px; }
+
+#kinder button, #alter button { font-size: 18px; line-height: 1.15; }
+#kinder .symbol, #alter .symbol { width: 34px; height: 34px; }
+#kinder button:active, #stufen button:active { transform: scale(0.95); }
+
+#ecke { position: fixed; z-index: 3; top: 16px; right: 20px; display: flex; gap: 8px; }
+#ecke button { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 14px; border-radius: var(--form); background: var(--tinte); color: var(--papier); font-size: 16px; }
+#ecke .symbol { width: 20px; height: 20px; }
+#ecke [aria-pressed='true'] { background: var(--moos); }
+
+#spiele { position: fixed; z-index: 2; left: 20px; top: 50%; transform: translateY(-50%); display: grid; gap: 14px; }
+#spiele button { display: grid; justify-items: center; align-content: center; gap: 6px; width: 132px; min-height: 104px; padding: 10px 8px; border: 4px solid #fffaf0; border-radius: var(--form); background: var(--farbe); color: #fffaf0; text-align: center; font-weight: 700; box-shadow: 0 8px 20px rgb(20 15 35 / 40%); transition: rotate 0.2s, scale 0.2s; }
+#spiele button:nth-child(odd) { rotate: -2deg; }
+#spiele button:nth-child(even) { rotate: 1.5deg; }
+#spiele button:hover { rotate: 0deg; scale: 1.05; }
+#spiele button:nth-child(1) { --farbe: var(--mohn); }
+#spiele button:nth-child(2) { --farbe: var(--wasser); }
+#spiele button:nth-child(3) { --farbe: #7a4a8c; }
+#spiele button:nth-child(4) { --farbe: var(--moos); }
+#spiele .symbol { width: 40px; height: 40px; }
+
+#werkzeuge { position: fixed; z-index: 2; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 8px; padding: 8px; border-radius: 26px 34px 24px 32px / 32px 24px 34px 26px; background: var(--papier); box-shadow: 0 10px 30px rgb(25 20 40 / 40%); }
+#werkzeuge button { display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 84px; min-height: 72px; padding: 6px 8px; border-radius: var(--form); font-size: 16px; text-align: center; white-space: nowrap; }
+#werkzeuge button:hover { background: var(--papier-dunkel); }
+#werkzeuge button[aria-pressed='true'] { background: var(--tinte); color: var(--papier); }
+#werkzeuge [data-kind='regen'] .symbol { color: var(--wasser); }
+#werkzeuge [data-kind='regen'][aria-pressed='true'] { background: var(--wasser); }
+#werkzeuge [data-kind='spritzen'] .symbol { color: var(--mohn); }
+#werkzeuge [data-kind='spritzen'][aria-pressed='true'] { background: var(--mohn); }
+#werkzeuge button[aria-pressed='true'] .symbol { color: inherit; }
+.waerme { display: flex; border-radius: var(--form); background: var(--papier-dunkel); }
+#werkzeuge .waerme button { min-width: 62px; }
+.im-spiel :is(#werkzeuge, #spiele) { display: none; }
+
+#ruf { position: fixed; z-index: 2; top: 84px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(460px, calc(100vw - 340px)); margin: 0; pointer-events: none; }
+#ruf:not(:empty) { display: flex; align-items: center; gap: 12px; padding: 10px 18px; border-radius: var(--form); background: #fffaf0; font-size: 19px; box-shadow: 0 8px 24px rgb(20 15 35 / 40%); }
+#ruf .symbol { color: var(--mohn); }
+#ruf b { display: block; }
+
+#tafel { position: fixed; z-index: 4; right: 20px; top: 50%; transform: translateY(-50%); width: 372px; max-height: calc(100dvh - 160px); overflow: auto; padding: 22px 24px; border-radius: 30px 22px 34px 24px / 24px 32px 22px 30px; background: var(--papier); box-shadow: 0 14px 40px rgb(25 20 40 / 45%); font-size: 20px; }
+.tafel-kopf { display: flex; align-items: center; gap: 12px; padding-right: 40px; }
+#kinder .tafel-kopf .symbol { width: 52px; height: 52px; color: var(--mohn); }
+#tafel h2 { font-size: 27px; line-height: 1.1; outline: none; }
+#tafel h3 { font-size: 18px; }
+#tafel .sagt { margin: 14px 0; }
+#tafel .zu { position: absolute; top: 10px; right: 10px; width: 48px; height: 48px; border-radius: 50%; text-align: center; font-size: 22px; }
+#tafel .zu:hover { background: var(--papier-dunkel); }
+.wahl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+#kinder .wahl button { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 124px; padding: 10px; border: 3px solid var(--tinte); border-radius: var(--form); background: #fffaf0; text-align: center; font-weight: 700; }
+#kinder .wahl .symbol { width: 52px; height: 52px; }
+#kinder .wahl button:hover { background: var(--sonne); }
+.liste { display: grid; gap: 8px; }
+.liste button { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 6px 14px; border-radius: var(--form); background: var(--papier-dunkel); font-weight: 700; }
+.liste button:hover { background: var(--sonne); }
+.liste .geschafft { display: block; font-weight: 400; color: var(--moos); }
+.gross { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 60px; margin-top: 14px; border-radius: var(--form); background: var(--tinte); color: var(--papier); font-weight: 700; }
+.gross.gut { background: var(--moos); }
+.gross:hover { filter: brightness(1.15); }
+.lies { display: flex; align-items: center; gap: 8px; min-height: 48px; margin-top: 10px; color: var(--wasser); font-weight: 700; }
+#kinder .lies .symbol { width: 26px; height: 26px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+#kinder .chips button { display: flex; align-items: center; gap: 6px; min-height: 48px; padding: 4px 12px; border-radius: var(--form); background: var(--papier-dunkel); font-size: 17px; }
+#kinder .chips .symbol { width: 26px; height: 26px; }
+.befinden { display: flex; align-items: center; gap: 14px; margin: 14px 0; padding: 12px 14px; border-radius: var(--form); background: #fffaf0; font-weight: 700; }
+.sticker { display: grid; place-items: center; width: 124px; height: 124px; margin: 6px auto; border: 6px solid #fffaf0; border-radius: 50%; background: var(--sonne); box-shadow: 0 5px 14px rgb(40 30 20 / 35%); rotate: -6deg; }
+#kinder .sticker .symbol { width: 68px; height: 68px; }
+.sticker.neu { animation: kleben 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes kleben { from { scale: 2; opacity: 0; rotate: 20deg; } }
+
+.gesicht { flex: none; width: 54px; height: 54px; color: var(--z); }
+.kopf-rund { fill: var(--z); }
+.gesicht .augen { fill: #fffaf0; }
+.gesicht path { display: none; fill: none; stroke: #fffaf0; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+[data-zustand='stabil'] .mund-stabil, [data-zustand='geschwaecht'] .mund-geschwaecht, [data-zustand='gekippt'] .mund-gekippt, [data-zustand='verschwunden'] .mund-verschwunden { display: inline; }
+[data-zustand='verschwunden'] .augen { display: none; }
+.marke .gesicht { display: none; }
+.kinder-an .marke .gesicht { display: block; position: absolute; right: -13px; top: -11px; width: 27px; height: 27px; }
+.kinder-an .marke .siegel { display: none; }
+.kinder-an .ring { width: 56px; height: 56px; background: var(--papier); border: 4px solid var(--z); }
+.kinder-an .ring .symbol { width: 32px; height: 32px; }
+.kinder-an .schild { font-size: 15px; }
+
+#alter { max-width: 640px; border-radius: 34px 26px 38px 28px / 28px 36px 26px 34px; text-align: center; }
+#alter h2 { font-size: 34px; }
+#stufen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 22px 0 14px; }
+#stufen button { display: grid; justify-items: center; align-content: start; gap: 10px; padding: 20px 8px; border: 0; border-radius: 20px 26px 18px 28px / 26px 18px 28px 20px; background: var(--moos); color: var(--papier); white-space: normal; font-weight: 700; }
+#stufen button:nth-child(1) { background: var(--mohn); }
+#stufen button:nth-child(2) { background: #f3b43a; color: var(--tinte); }
+#alter #stufen .symbol { width: 58px; height: 58px; }
+#alter .leise { background: none; color: var(--tinte); border: 0; text-decoration: underline; min-height: 44px; white-space: normal; }
+
+@media (max-width: 900px) {
+    .kinder-an header { right: 12px; }
+    #ecke { top: 72px; right: auto; left: 12px; }
+    #ecke button { font-size: 14px; padding-inline: 10px; }
+    #spiele { left: 12px; right: 12px; bottom: 112px; top: auto; transform: none; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+    #kinder #spiele button { width: auto; min-height: 84px; padding: 6px 4px; font-size: 15px; border-width: 3px; }
+    #spiele .symbol { width: 30px; height: 30px; }
+    #werkzeuge { left: 12px; right: 12px; bottom: 12px; transform: none; justify-content: space-between; gap: 2px; }
+    #werkzeuge button, #werkzeuge .waerme button { min-width: 0; flex: 1; padding-inline: 3px; font-size: 14px; }
+    .waerme { flex: 2.4; }
+    #ruf { top: 124px; max-width: calc(100vw - 24px); }
+    #tafel { top: auto; bottom: 12px; left: 12px; right: 12px; width: auto; max-width: 560px; margin-inline: auto; transform: none; max-height: 56dvh; }
+    #kinder:has(#tafel:not([hidden])) :is(#spiele, #werkzeuge) { visibility: hidden; }
+    .kinder-an .marke .schild { display: none; }
+    .kinder-an .ring { width: 48px; height: 48px; }
+}
+@media (max-width: 600px) {
+    #kinder #werkzeuge button { font-size: 12px; min-height: 60px; }
+    #kinder #werkzeuge .symbol { width: 26px; height: 26px; }
+    #kinder #spiele button { font-size: 13px; }
+    #kinder .wahl button { min-height: 96px; }
+    #kinder .wahl .symbol { width: 40px; height: 40px; }
+    #tafel { font-size: 18px; padding: 16px 18px; }
+    #tafel h2 { font-size: 23px; }
+}
