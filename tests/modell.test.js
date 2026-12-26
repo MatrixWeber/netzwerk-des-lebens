@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ARTEN, REGLER, VERBINDUNGEN } from '../src/arten.js';
-import { Modell } from '../src/modell.js';
+import { kargheit, Modell } from '../src/modell.js';
 
 const ids = ARTEN.map(({ id }) => id);
 
@@ -86,6 +86,16 @@ describe('Folgen', () => {
     it.each([[10, false], [8, false], [5, false], [10, true], [8, true], [5, true]])('Eichen wachsen bei %d °C nicht über den Normalbestand hinaus (ohne Hummeln: %s)', (grad, ohneHummeln) => {
         const m = nach(1000, (x) => { if (ohneHummeln) x.entfernen('hummel'); x.setzeRegler('temperatur', grad); });
         expect(m.bestand.eiche).toBeLessThanOrEqual(1);
+    });
+});
+
+describe('Wiesenbild', () => {
+    it('ist im Gleichgewicht saftig, ohne Hummeln teilweise und bei 5 °C fast ganz karg', () => {
+        expect(kargheit(nach(520))).toBeCloseTo(0, 2);
+        const ohneHummeln = kargheit(nach(520, (x) => x.entfernen('hummel')));
+        expect(ohneHummeln).toBeGreaterThan(0.3);
+        expect(ohneHummeln).toBeLessThan(0.6);
+        expect(kargheit(nach(520, (x) => x.setzeRegler('temperatur', 5)))).toBeGreaterThan(0.85);
     });
 });
 

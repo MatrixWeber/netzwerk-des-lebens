@@ -5,6 +5,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ARTEN, VERBINDUNGEN } from './arten.js';
+import { kargheit } from './modell.js';
 import { gestalt, laubTextur, zufall } from './gestalten.js';
 
 const RADIUS = 26;
@@ -67,12 +68,13 @@ function bodenhoehe(x, z)
     return Math.sin(x * 0.19) * 0.5 + Math.cos(z * 0.16 + x * 0.07) * 0.55 + Math.max(0, -z - 6) * 0.06;
 }
 
-function bodenMaterial(zeichnung, optionen)
+function bodenMaterial(zeichnung, uniforms, optionen)
 {
     const material = new THREE.MeshStandardMaterial({ roughness: 0.95, ...optionen });
     material.onBeforeCompile = (s) => {
+        Object.assign(s.uniforms, uniforms);
         s.vertexShader = `varying vec3 vOrt;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOrt = position;');
-        s.fragmentShader = `varying vec3 vOrt;\n${RAUSCHEN}\n${s.fragmentShader}`
+        s.fragmentShader = `uniform float uKarg;\nvarying vec3 vOrt;\n${RAUSCHEN}\n${s.fragmentShader}`
             .replace('#include <color_fragment>', `${zeichnung}\ndiffuseColor.rgb *= f;`)
             .replace('#include <normal_fragment_maps>', `
                 float hier = rauschen(vOrt * 5.0);
@@ -87,6 +89,7 @@ function baueInsel()
 {
     const gruppe = new THREE.Group();
     const r = zufall(3);
+    const uniforms = { uZeit: { value: 0 }, uSonne: { value: SONNE }, uKarg: { value: 0 } };
     const segmente = 180;
     const flaeche = new THREE.RingGeometry(0.001, RADIUS, segmente, 60).rotateX(-Math.PI / 2);
     const p = flaeche.attributes.position;
@@ -97,8 +100,9 @@ function baueInsel()
         float wald = smoothstep(6.0, 13.0, -vOrt.z + (grob - 0.5) * 9.0);
         vec3 f = mix(vec3(0.045, 0.075, 0.018), vec3(0.10, 0.135, 0.032), grob);
         f = mix(f, mix(vec3(0.05, 0.034, 0.018), vec3(0.15, 0.085, 0.035), fein), wald * 0.8);
-        f = mix(f, vec3(0.11, 0.075, 0.04), smoothstep(0.6, 0.75, grob) * 0.55) * (0.65 + 0.7 * fein);
-`));
+        f = mix(f, vec3(0.11, 0.075, 0.04), smoothstep(0.6, 0.75, grob) * 0.55);
+        f = mix(f, vec3(0.12, 0.09, 0.05), smoothstep(0.75, 0.35, grob + 0.4 - uKarg * 0.5) * uKarg * (1.0 - wald * 0.7)) * (0.65 + 0.7 * fein);
+`, uniforms));
     boden.receiveShadow = true;
     gruppe.add(boden);
 
@@ -135,7 +139,7 @@ function baueInsel()
         f = mix(f, vec3(0.4, 0.36, 0.31) * (0.7 + 0.5 * fein), stein);
         float wurzel = smoothstep(0.035, 0.0, abs(rauschen(vOrt * vec3(1.6, 0.55, 1.6)) - 0.5)) * smoothstep(2.6, 0.6, t);
         f = mix(f, vec3(0.34, 0.25, 0.15), wurzel * 0.6);
-`, { side: THREE.DoubleSide })));
+`, uniforms, { side: THREE.DoubleSide })));
 
     const halme = [];
     const normalen = [];
@@ -155,15 +159,21 @@ function baueInsel()
     halm.setAttribute('position', new THREE.Float32BufferAttribute(halme, 3));
     halm.setAttribute('normal', new THREE.Float32BufferAttribute(normalen, 3));
     halm.setIndex(spalten);
-    const uniforms = { uZeit: { value: 0 }, uSonne: { value: SONNE } };
     const material = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.7, envMapIntensity: 0.7 });
     material.onBeforeCompile = (s) => {
         Object.assign(s.uniforms, uniforms);
-        s.vertexShader = `varying float vHoch;\n${WIND}\n${s.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
+        s.vertexShader = `uniform float uKarg;\nvarying float vHoch;\nvarying float vDuerr;\n${WIND}\n${s.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
             vHoch = position.y / 0.62;
+            // Halme vergilben fleckenweise nacheinander, ein Teil verschwindet ganz.
+            float los = fract(sin(float(gl_InstanceID) * 12.9898) * 43758.5453);
+            vec2 stelle = instanceMatrix[3].xz;
+            float fleck = 0.5 + 0.25 * sin(stelle.x * 0.55 + sin(stelle.y * 0.4) * 2.0) + 0.25 * sin(stelle.y * 0.7 - stelle.x * 0.25);
+            float schwelle = los * 0.5 + fleck * 0.5;
+            vDuerr = smoothstep(schwelle, schwelle + 0.25, uKarg * 1.25);
+            transformed *= 1.0 - vDuerr * (fract(los * 57.0) < 0.3 ? 1.0 : 0.12);
             transformed += lokalerWind(instanceMatrix) * vHoch * vHoch * 0.3;`);
-        s.fragmentShader = `varying float vHoch;\n${GEGENLICHT}\n${s.fragmentShader}`
-            .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(0.28, 1.25, vHoch);')
+        s.fragmentShader = `varying float vHoch;\nvarying float vDuerr;\n${GEGENLICHT}\n${s.fragmentShader}`
+            .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.27, 0.12), vDuerr * 0.85) * mix(0.28, 1.25, vHoch);')
             .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
             .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gegenlicht(diffuseColor.rgb, vViewPosition) * vHoch;');
     };
@@ -197,7 +207,7 @@ function baueInsel()
 
 function artMaterial(id, d, laub)
 {
-    const uniforms = { uZeit: { value: 0 }, uBlass: { value: 0 }, uLaub: { value: laub }, uSonne: { value: SONNE } };
+    const uniforms = { uZeit: { value: 0 }, uBlass: { value: 0 }, uKahl: { value: 0 }, uLaub: { value: laub }, uSonne: { value: SONNE } };
     const material = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: id === 'hummel' });
     const tief = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
     const nr = 'float(gl_InstanceID)';
@@ -225,15 +235,15 @@ function artMaterial(id, d, laub)
         vOrt = position;
         ${bewegung}
         ${id === 'blumen' ? 'if (abs(variante - exemplar.w) > 0.5) transformed = vec3(0.0);' : ''}`;
-    const luecken = `if (vMerkmal.y > 0.5 && texture2D(uLaub, vBlatt).a < 0.4) discard;\n#include <alphatest_fragment>`;
+    const luecken = `if (vMerkmal.y > 0.5 && (texture2D(uLaub, vBlatt).a < 0.4 || (uKahl > 0.0 && rauschen(vOrt * 2.6) < uKahl * 0.75))) discard;\n#include <alphatest_fragment>`;
     material.onBeforeCompile = (s) => {
         Object.assign(s.uniforms, uniforms);
         s.vertexShader = (kopf + s.vertexShader)
             .replace('#include <begin_vertex>', ecke)
             .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb *= mix(vec3(1.0), exemplar.rgb, merkmal.w);');
-        s.fragmentShader = `uniform float uBlass;\nuniform sampler2D uLaub;\nvarying vec4 vMerkmal;\nvarying vec2 vBlatt;\nvarying vec3 vOrt;\n${RAUSCHEN}\n${GEGENLICHT}\n${s.fragmentShader}`
+        s.fragmentShader = `uniform float uBlass;\nuniform float uKahl;\nuniform sampler2D uLaub;\nvarying vec4 vMerkmal;\nvarying vec2 vBlatt;\nvarying vec3 vOrt;\n${RAUSCHEN}\n${GEGENLICHT}\n${s.fragmentShader}`
             .replace('#include <color_fragment>', `#include <color_fragment>
-                if (vMerkmal.y > 0.5) { vec4 b = texture2D(uLaub, vBlatt); diffuseColor.rgb *= b.rgb / max(b.a, 0.3) * 1.25; }
+                if (vMerkmal.y > 0.5) { vec4 b = texture2D(uLaub, vBlatt); diffuseColor.rgb *= b.rgb / max(b.a, 0.3) * 1.25; diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)) * vec3(1.9, 1.0, 0.3), uKahl); }
                 else diffuseColor.rgb *= 0.8 + 0.4 * rauschen(vOrt * ${id === 'eiche' ? 'vec3(9.0, 2.0, 9.0)' : 'vec3(38.0)'});
                 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15)) * 0.7 + 0.09), uBlass);`)
             .replace('#include <alphatest_fragment>', luecken)
@@ -244,7 +254,7 @@ function artMaterial(id, d, laub)
     tief.onBeforeCompile = (s) => {
         Object.assign(s.uniforms, uniforms);
         s.vertexShader = (kopf + s.vertexShader).replace('#include <begin_vertex>', ecke);
-        s.fragmentShader = `uniform sampler2D uLaub;\nvarying vec4 vMerkmal;\nvarying vec2 vBlatt;\n${s.fragmentShader}`.replace('#include <alphatest_fragment>', luecken);
+        s.fragmentShader = `uniform float uKahl;\nuniform sampler2D uLaub;\nvarying vec4 vMerkmal;\nvarying vec2 vBlatt;\nvarying vec3 vOrt;\n${RAUSCHEN}\n${s.fragmentShader}`.replace('#include <alphatest_fragment>', luecken);
     };
     material.customProgramCacheKey = tief.customProgramCacheKey = () => id;
     return { material, tief, uniforms };
@@ -631,8 +641,10 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
                 g.gezeigt = Math.abs(ziel - g.gezeigt) < 0.002 ? ziel : g.gezeigt + (ziel - g.gezeigt) * (1 - Math.exp(-dt * 4));
                 g.uniforms.uZeit.value = ruhig ? 0 : bewegung;
                 g.uniforms.uBlass.value = Math.min(1, Math.max(0, (0.85 - g.gezeigt) / 0.65));
+                if (g.id === 'eiche') g.uniforms.uKahl.value = Math.min(1, Math.max(0, (1 - g.gezeigt) * 2.5));
                 setzeExemplare(g);
             }
+            insel.uniforms.uKarg.value += (kargheit(modell) - insel.uniforms.uKarg.value) * (1 - Math.exp(-dt * 2));
             insel.uniforms.uZeit.value = ruhig ? 0 : bewegung;
             const nass = Math.min(1, modell.regler.feuchtigkeit / 45);
             insel.boden.material.color.lerp(feucht.setRGB(1.75 - 0.75 * nass, 1.2 - 0.2 * nass, 0.8 + 0.2 * nass), 1 - Math.exp(-dt * 2));

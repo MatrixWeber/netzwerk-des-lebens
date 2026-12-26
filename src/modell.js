@@ -7,6 +7,14 @@ const LOG_MAX = 80;
 
 export const artVon = Object.fromEntries(ARTEN.map((art) => [art.id, art]));
 
+// Nur für die Darstellung: 0 = saftige Wiese, 1 = karg. Gras ist keine eigene Art und wirkt nicht zurück.
+export function kargheit({ bestand, regler })
+{
+    const fehlt = (id) => Math.max(0, 1 - bestand[id]);
+    const kalt = Math.max(0, 10 - regler.temperatur) / 5;
+    return Math.min(1, fehlt('blumen') * 0.45 + (fehlt('regenwurm') + fehlt('pilze')) * 0.45 + kalt * 0.25);
+}
+
 function startwerte()
 {
     return {
