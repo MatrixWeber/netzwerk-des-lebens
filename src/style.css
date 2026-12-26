@@ -121,7 +121,9 @@ legend { padding: 0; margin-bottom: 5px; font-size: 16px; }
 .gruppe { display: flex; margin-bottom: 6px; }
 #tempo button { border-radius: 0; margin-left: -1px; min-width: 44px; }
 #tempo button[aria-pressed='true'] { background: var(--tinte); color: var(--papier); }
-#zuruecksetzen { width: 100%; }
+#zuruecksetzen { display: block; width: 100%; }
+#eichhoernchen { display: block; width: 100%; margin-top: 6px; padding: 5px 8px; border-radius: 3px; background: var(--moos); color: var(--papier); text-align: center; }
+#eichhoernchen:enabled:hover { background: var(--tinte); }
 #umwelt { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 20px; align-content: start; }
 #umwelt label { display: grid; grid-template-columns: 1fr auto; align-content: start; line-height: 1.2; }
 #umwelt small { grid-column: span 2; color: var(--tinte-matt); font-size: 13px; }
@@ -130,6 +132,15 @@ legend { padding: 0; margin-bottom: 5px; font-size: 16px; }
 #pestizide, #stoerungen { accent-color: var(--mohn) !important; }
 #experimente { display: grid; gap: 4px; align-content: start; }
 #experimente button { padding-block: 2px; text-align: left; }
+
+.faehrt :is(header, #marken, #links, #karte, #pult) { visibility: hidden; pointer-events: none; }
+.faehrt #marken * { visibility: hidden !important; }
+#fahrt { position: fixed; inset: 0; z-index: 5; overflow: hidden; background: radial-gradient(ellipse at center, transparent 55%, rgb(20 12 8 / 55%) 100%); }
+.lid { position: absolute; left: -15%; right: -15%; height: 75%; background: #1a100b; box-shadow: 0 0 40px 24px #1a100b; }
+.lid.oben { bottom: 100%; border-radius: 0 0 50% 50% / 0 0 30% 30%; transform: translateY(calc(var(--lid) * 100% - (1 - var(--lid)) * 80px)); }
+.lid.unten { top: 100%; border-radius: 50% 50% 0 0 / 30% 30% 0 0; transform: translateY(calc(var(--lid) * -75% + (1 - var(--lid)) * 80px)); }
+#fahrt-beenden { position: absolute; right: 20px; bottom: 20px; padding: 7px 14px; border-radius: 3px; background: var(--papier); color: var(--tinte); }
+#fahrt-beenden kbd { font: inherit; font-size: 13px; color: var(--tinte-matt); margin-left: 6px; }
 
 dialog { max-width: 520px; padding: 24px 28px; background: var(--papier); color: var(--tinte); border: 1px solid var(--strich); border-radius: 4px; font-size: 17px; }
 dialog::backdrop { background: rgb(35 30 55 / 60%); }

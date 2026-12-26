@@ -5,12 +5,18 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ARTEN, VERBINDUNGEN } from './arten.js';
+import { baueFahrt, DAUER } from './fahrt.js';
 import { kargheit } from './modell.js';
 import { gestalt, laubTextur, zufall } from './gestalten.js';
 
 const RADIUS = 26;
 const TIEFE = 5;
 const IMPULS_DAUER = 5;
+// Einzelbaum am Wiesenrand, der bei schwindenden Eichen am längsten steht
+const HEIMATBAUM = 4;
+const HALME = 36000;
+// Zusätzliche Halme entlang der Kamerafahrt, nur während der Fahrt sichtbar
+const HALME_NAH = 16000;
 const SONNE = new THREE.Vector3(-0.76, 0.46, -0.3).normalize();
 
 // anzahl: sichtbare Exemplare bei 100 %. ort: Mittelpunkt für Marke und Verbindungen.
@@ -39,6 +45,15 @@ const RAUSCHEN = `
     }
     float wolkig(vec3 p) { return rauschen(p) * 0.53 + rauschen(p * 2.1 + 3.1) * 0.29 + rauschen(p * 4.3 + 7.7) * 0.18; }
 `;
+// Feine Höhen für die Nahansicht. vViewPosition ist erst nach den three.js-Bausteinen bekannt.
+const RELIEF = `
+    vec3 relief(vec3 n, float h) {
+        vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition);
+        vec3 a = cross(dy, n), b = cross(n, dx);
+        float det = dot(dx, a);
+        return normalize(abs(det) * n - sign(det) * (dFdx(h) * a + dFdy(h) * b));
+    }
+`;
 // Böen ziehen als breite Wellen über die Wiese, dazu zittert jede Pflanze für sich.
 const WIND = `
     uniform float uZeit;
@@ -63,7 +78,7 @@ function waldanteil(x, z)
     return THREE.MathUtils.smoothstep(-z + Math.sin(x * 0.4) * 1.5, 6, 13);
 }
 
-function bodenhoehe(x, z)
+export function bodenhoehe(x, z)
 {
     return Math.sin(x * 0.19) * 0.5 + Math.cos(z * 0.16 + x * 0.07) * 0.55 + Math.max(0, -z - 6) * 0.06;
 }
@@ -75,11 +90,16 @@ function bodenMaterial(zeichnung, uniforms, optionen)
         Object.assign(s.uniforms, uniforms);
         s.vertexShader = `varying vec3 vOrt;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOrt = position;');
         s.fragmentShader = `uniform float uKarg;\nvarying vec3 vOrt;\n${RAUSCHEN}\n${s.fragmentShader}`
-            .replace('#include <color_fragment>', `${zeichnung}\ndiffuseColor.rgb *= f;`)
+            .replace('void main() {', `${RELIEF}\nvoid main() {`)
+            .replace('#include <color_fragment>', `${zeichnung}
+                float nah = smoothstep(9.0, 2.0, length(vViewPosition));
+                float krume = nah > 0.0 ? wolkig(vOrt * 15.0) : 0.5;
+                diffuseColor.rgb *= f * mix(1.0, 0.35 + 1.3 * krume, nah);`)
             .replace('#include <normal_fragment_maps>', `
                 float hier = rauschen(vOrt * 5.0);
                 vec3 hang = vec3(rauschen(vOrt * 5.0 + vec3(0.3, 0, 0)), rauschen(vOrt * 5.0 + vec3(0, 0.3, 0)), rauschen(vOrt * 5.0 + vec3(0, 0, 0.3))) - hier;
-                normal = normalize(normal - mat3(viewMatrix) * hang * 1.3);`);
+                normal = normalize(normal - mat3(viewMatrix) * hang * 1.3);
+                normal = relief(normal, krume * 0.05 * nah);`);
     };
     material.customProgramCacheKey = () => zeichnung;
     return material;
@@ -171,13 +191,14 @@ function baueInsel()
             float schwelle = los * 0.5 + fleck * 0.5;
             vDuerr = smoothstep(schwelle, schwelle + 0.25, uKarg * 1.25);
             transformed *= 1.0 - vDuerr * (fract(los * 57.0) < 0.3 ? 1.0 : 0.12);
+            transformed.x *= mix(0.4, 1.0, smoothstep(0.5, 6.0, distance(cameraPosition.xz, stelle)));
             transformed += lokalerWind(instanceMatrix) * vHoch * vHoch * 0.3;`);
         s.fragmentShader = `varying float vHoch;\nvarying float vDuerr;\n${GEGENLICHT}\n${s.fragmentShader}`
             .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.27, 0.12), vDuerr * 0.85) * mix(0.28, 1.25, vHoch);')
             .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
             .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gegenlicht(diffuseColor.rgb, vViewPosition) * vHoch;');
     };
-    const gras = new THREE.InstancedMesh(halm, material, 36000);
+    const gras = new THREE.InstancedMesh(halm, material, HALME + HALME_NAH);
     gras.receiveShadow = true;
     const o = new THREE.Object3D();
     const c = new THREE.Color();
@@ -188,10 +209,11 @@ function baueInsel()
         do
         {
             const a = r() * Math.PI * 2;
-            const d = Math.sqrt(r()) * (RADIUS - 0.1);
-            x = Math.cos(a) * d;
-            z = Math.sin(a) * d;
-        } while (r() < waldanteil(x, z) * 0.82);
+            const nah = i >= HALME;
+            const d = nah ? r() * 10 : Math.sqrt(r()) * (RADIUS - 0.1);
+            x = Math.cos(a) * d - (nah ? 14.5 : 0);
+            z = Math.sin(a) * d + (nah ? 9 : 0);
+        } while (Math.hypot(x, z) > RADIUS - 0.1 || r() < waldanteil(x, z) * 0.82);
         const fleck = 0.5 + 0.25 * Math.sin(x * 0.7 + Math.sin(z * 0.5) * 2) + 0.25 * Math.sin(z * 0.9 + x * 0.3);
         o.position.set(x, bodenhoehe(x, z) - 0.03, z);
         o.rotation.y = r() * 6.3;
@@ -201,6 +223,7 @@ function baueInsel()
         gras.setMatrixAt(i, o.matrix);
         gras.setColorAt(i, c.setHSL(0.215 + r() * 0.05 + fleck * 0.04, 0.5 + r() * 0.15, 0.29 + r() * 0.1));
     }
+    gras.count = HALME;
     gruppe.add(gras);
     return { gruppe, boden, gras, uniforms };
 }
@@ -241,14 +264,24 @@ function artMaterial(id, d, laub)
         s.vertexShader = (kopf + s.vertexShader)
             .replace('#include <begin_vertex>', ecke)
             .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb *= mix(vec3(1.0), exemplar.rgb, merkmal.w);');
+        const rinde = id === 'eiche' ? `
+                float nah = smoothstep(9.0, 2.0, length(vViewPosition));
+                float furche = 1.0;
+                if (vMerkmal.y < 0.5 && nah > 0.0) {
+                    vec3 q = vOrt * vec3(15.0, 1.7, 15.0) + rauschen(vOrt * 3.0) * 0.9;
+                    float platten = abs(rauschen(q) - 0.5) * 1.5 + abs(rauschen(q * vec3(2.1, 3.2, 2.1) + 5.0) - 0.5) * 0.9;
+                    furche = smoothstep(0.02, 0.6, platten) * 0.8 + 0.2 * wolkig(vOrt * 45.0);
+                    diffuseColor.rgb *= mix(vec3(1.0), (0.7 + 2.6 * furche) * vec3(1.0, 0.97, 0.92), nah);
+                }` : '';
         s.fragmentShader = `uniform float uBlass;\nuniform float uKahl;\nuniform sampler2D uLaub;\nvarying vec4 vMerkmal;\nvarying vec2 vBlatt;\nvarying vec3 vOrt;\n${RAUSCHEN}\n${GEGENLICHT}\n${s.fragmentShader}`
             .replace('#include <color_fragment>', `#include <color_fragment>
                 if (vMerkmal.y > 0.5) { vec4 b = texture2D(uLaub, vBlatt); diffuseColor.rgb *= b.rgb / max(b.a, 0.3) * 1.25; diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)) * vec3(1.9, 1.0, 0.3), uKahl); }
                 else diffuseColor.rgb *= 0.8 + 0.4 * rauschen(vOrt * ${id === 'eiche' ? 'vec3(9.0, 2.0, 9.0)' : 'vec3(38.0)'});
-                diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15)) * 0.7 + 0.09), uBlass);`)
+                diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15)) * 0.7 + 0.09), uBlass);${rinde}`)
+            .replace('void main() {', `${RELIEF}\nvoid main() {`)
             .replace('#include <alphatest_fragment>', luecken)
             .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vMerkmal.z;')
-            .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif (vMerkmal.y > 0.1) normal = normalize(vNormal);')
+            .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif (vMerkmal.y > 0.1) normal = normalize(vNormal);' + (id === 'eiche' ? '\nelse normal = relief(normal, furche * 0.022 * nah);' : ''))
             .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += gegenlicht(diffuseColor.rgb, vViewPosition) * ${id === 'eiche' ? 'vMerkmal.y * 0.7' : ['blumen', 'blattlaus'].includes(id) ? '0.6' : 'vMerkmal.x * 0.4'};`);
     };
     tief.onBeforeCompile = (s) => {
@@ -482,6 +515,7 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
     let uhr = 0;
     let bewegung = 0;
     let blickziel = null;
+    let fahrt = null;
     let aufloesung = Math.min(window.devicePixelRatio, 1.5);
     // Die ersten Bilder zählen nicht, da übersetzt der Browser noch Shader.
     let bilder = -60;
@@ -525,7 +559,9 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
                 o.position.copy(p.pos);
                 if (p.kipp) { o.rotation.order = 'YXZ'; o.rotation.z = p.kipp; }
             }
-            o.scale.setScalar(p.groesse * Math.min(1, sichtbar - i));
+            // Aus der Nähe wären die vergrößerten Tiere so groß wie das Eichhörnchen selbst.
+            const klein = fahrt && (d.art === 'flug' || d.art === 'krabbel') ? 0.4 : 1;
+            o.scale.setScalar(p.groesse * klein * Math.min(1, sichtbar - i));
             o.updateMatrix();
             mesh.setMatrixAt(i, o.matrix);
         }
@@ -572,7 +608,7 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
     let druck = null;
     canvas.addEventListener('pointerdown', (e) => { druck = e.isPrimary ? [e.clientX, e.clientY] : null; });
     canvas.addEventListener('pointerup', (e) => {
-        if (!druck || Math.hypot(e.clientX - druck[0], e.clientY - druck[1]) > 6) return;
+        if (fahrt || !druck || Math.hypot(e.clientX - druck[0], e.clientY - druck[1]) > 6) return;
         const rahmen = canvas.getBoundingClientRect();
         beiAuswahl(artBei(e.clientX - rahmen.left, e.clientY - rahmen.top));
     });
@@ -589,9 +625,43 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
         schein.setSize(breite * aufloesung / 2, hoehe * aufloesung / 2);
         kamera.aspect = breite / hoehe;
         kamera.fov = breite < hoehe ? 62 : breite < 1200 ? 52 : 42;
+        insel.gras.count = fahrt ? HALME + HALME_NAH : HALME;
+        kamera.near = fahrt ? 0.04 : 0.5;
+        if (fahrt)
+        {
+            kamera.fov = breite < hoehe ? 92 : 74;
+            kamera.clearViewOffset();
+            return;
+        }
         // Die Szene sitzt in der Mitte der freien Fläche, nicht unter Leisten und Karten.
         kamera.setViewOffset(breite, hoehe, versatz, breite > 900 ? hoehe * 0.075 : 0, breite, hoehe);
     }
+    const eichen = gruppen.find((g) => g.id === 'eiche');
+    const fahrtMoeglich = () => eichen.gezeigt * eichen.d.anzahl >= HEIMATBAUM + 1;
+
+    function beendeFahrt()
+    {
+        if (!fahrt) return;
+        const { vorher, beiEnde } = fahrt;
+        fahrt = null;
+        kamera.position.copy(vorher.position);
+        aufloesung = vorher.aufloesung;
+        steuerung.enabled = true;
+        groesse();
+        beiEnde();
+    }
+
+    function fahre(dt, ruhig)
+    {
+        fahrt.zeit += dt;
+        if (fahrt.zeit >= DAUER || !fahrtMoeglich()) return beendeFahrt();
+        const { auge, blick, rollen, lid } = fahrt.bahn(fahrt.zeit, ruhig);
+        kamera.position.set(...auge);
+        kamera.lookAt(voraus.set(...blick).add(kamera.position));
+        kamera.rotateZ(rollen);
+        fahrt.lider.style.setProperty('--lid', lid.toFixed(3));
+    }
+
     new ResizeObserver(groesse).observe(canvas);
     groesse();
 
@@ -604,6 +674,16 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
         blickeAuf(id)
         {
             blickziel = id ? new THREE.Vector3(...DARSTELLUNG[id].ort).multiplyScalar(0.35) : new THREE.Vector3(0, 1.5, 0);
+        },
+        fahrtMoeglich,
+        beendeFahrt,
+        starteFahrt(lider, beiEnde)
+        {
+            if (fahrt || !fahrtMoeglich()) return;
+            fahrt = { zeit: 0, bahn: baueFahrt(eichen.plaetze[HEIMATBAUM], bodenhoehe), lider, beiEnde, vorher: { position: kamera.position.clone(), aufloesung } };
+            lider.style.setProperty('--lid', 1);
+            steuerung.enabled = false;
+            groesse();
         },
         impuls(eintrag)
         {
@@ -633,7 +713,8 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
                 bilder = bilderzeit = 0;
             }
             const ruhig = wenigBewegung.matches;
-            if (!pausiert) bewegung += dt * (ruhig ? 0.15 : 1);
+            if (fahrt) fahre(dt, ruhig);
+            if (!pausiert || fahrt) bewegung += dt * (ruhig ? 0.15 : 1);
             renderer.shadowMap.needsUpdate = bilder % 2 === 0;
             for (const g of gruppen)
             {
@@ -657,7 +738,7 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
                 const gewaehlt = auswahl && (vb.v.von === auswahl || vb.v.zu === auswahl);
                 const soll = impuls ? 0.95 : gewaehlt ? 0.85 : alleLinien ? (auswahl ? 0.12 : 0.5) : 0;
                 vb.deckkraft += (soll - vb.deckkraft) * (1 - Math.exp(-dt * 6));
-                vb.gruppe.visible = vb.deckkraft > 0.02;
+                vb.gruppe.visible = !fahrt && vb.deckkraft > 0.02;
                 if (!vb.gruppe.visible) continue;
                 vb.material.opacity = vb.deckkraft;
                 vb.laeufer.material.opacity = vb.deckkraft;
@@ -667,14 +748,16 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
                 vb.laeufer.position.copy(vb.kurve.getPointAt(t));
             }
 
-            if (blickziel)
+            if (blickziel && !fahrt)
             {
                 steuerung.target.lerp(blickziel, ruhig ? 1 : 1 - Math.exp(-dt * 3));
                 if (steuerung.target.distanceTo(blickziel) < 0.05) blickziel = null;
             }
-            steuerung.update();
-            aufheller.position.copy(kamera.position);
+            if (!fahrt) steuerung.update();
+            if (fahrt) kamera.getWorldDirection(aufheller.position).negate();
+            else aufheller.position.copy(kamera.position);
             composer.render(dt);
+            if (fahrt) return;
             for (const g of gruppen)
             {
                 const p = aufBildschirm(g.ort);

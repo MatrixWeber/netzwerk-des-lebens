@@ -123,6 +123,9 @@ function aktualisiere()
         }
         marken[id].style.setProperty('--fuellung', `${Math.min(100, modell.bestand[id] * 100)}%`);
     }
+    const moeglich = Boolean(szene?.fahrtMoeglich());
+    $('eichhoernchen').disabled = !moeglich;
+    setzeText($('eichhoernchen'), moeglich || !szene ? 'Als Eichhörnchen erleben' : 'Ohne Eichen kein Eichhörnchen');
     const id = ansicht.auswahl;
     if (id)
     {
@@ -210,6 +213,8 @@ document.addEventListener('click', (e) => {
         aktualisiere();
         if (knopf.disabled) $('karte').querySelector('[data-eingriff]:enabled').focus();
     }
+    else if (knopf.id === 'eichhoernchen') starteFahrt();
+    else if (knopf.id === 'fahrt-beenden') szene.beendeFahrt();
     else if (knopf.id === 'schliessen') schliesseKarte();
     else if (knopf.id === 'zuruecksetzen')
     {
@@ -219,6 +224,22 @@ document.addEventListener('click', (e) => {
     else if (knopf.id === 'modell-hinweis') $('hinweis').showModal();
 });
 
+function starteFahrt()
+{
+    zeigeFahrt(true);
+    $('fahrt-beenden').focus();
+    szene.starteFahrt($('fahrt'), () => {
+        zeigeFahrt(false);
+        $('eichhoernchen').focus();
+    });
+}
+
+function zeigeFahrt(an)
+{
+    $('fahrt').hidden = !an;
+    document.body.classList.toggle('faehrt', an);
+}
+
 function schliesseKarte()
 {
     const id = ansicht.auswahl;
@@ -227,7 +248,8 @@ function schliesseKarte()
 }
 
 document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && ansicht.auswahl && !$('hinweis').open) schliesseKarte();
+    if (e.key === 'Escape' && !$('fahrt').hidden) szene.beendeFahrt();
+    else if (e.key === 'Escape' && ansicht.auswahl && !$('hinweis').open) schliesseKarte();
 });
 $('umwelt').addEventListener('input', (e) => {
     modell.setzeRegler(e.target.dataset.regler, Number(e.target.value));
