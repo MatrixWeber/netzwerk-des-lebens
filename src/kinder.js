@@ -1,6 +1,6 @@
 import { ARTEN, VERBINDUNGEN } from './arten.js';
-import { Auftrag, auftraegeFuer, HILFEN, SPRITZEN } from './auftraege.js';
-import { befinden, fuerStufe, KINDERART, STUFEN } from './kindertexte.js';
+import { Auftrag, AUFTRAEGE, auftraegeFuer, HILFEN, SPRITZEN } from './auftraege.js';
+import { befinden, fuerStufe, hilfeZwischen, KINDERART, KINDERVERBINDUNG, STUFEN } from './kindertexte.js';
 import { gesicht, symbol } from './symbole.js';
 import { baueVorlesen } from './vorlesen.js';
 
@@ -8,6 +8,8 @@ const $ = (id) => document.getElementById(id);
 const SPEICHER = 'netzwerk-des-lebens';
 const WAERME = [[5, 'schnee', 'Kalt'], [18, 'blumen', 'Mild'], [36, 'sonne', 'Heiß']];
 const RUF_DAUER = 7000;
+// Für die Jüngsten genügen sechs Arten, zwischen denen fünf Paare zu finden sind.
+const WENIGE = ['hummel', 'blumen', 'blattlaus', 'marienkaefer', 'falter', 'fledermaus'];
 
 // Ohne Speicher, etwa im privaten Modus, gilt der Stand nur bis zum Schließen.
 function lade()
@@ -29,6 +31,7 @@ export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuSta
     let stufe = stand.stufe ?? 'mittel';
     let auftrag = null;
     let karte = null;
+    let paare = null;
     let vorlesetext = '';
     let rufBis = 0;
     let vorleser = null;
@@ -44,7 +47,7 @@ export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuSta
 
     const knopf = (daten, bild, name, klasse = '') => `<button type="button" class="${klasse}" ${daten}>${symbol(bild)}<span>${name}</span></button>`;
 
-    $('spiele').innerHTML = knopf('data-kind="auftraege"', 'lupe', 'Forscher-Aufträge');
+    $('spiele').innerHTML = knopf('data-kind="auftraege"', 'lupe', 'Forscher-Aufträge') + knopf('data-kind="paare"', 'paar', 'Wer braucht wen?') + knopf('data-kind="heft"', 'buch', 'Forscherheft');
     $('werkzeuge').innerHTML = `
         ${knopf('data-kind="regen"', 'regen', 'Regen')}
         <div class="waerme" role="group" aria-label="Wärme">${WAERME.map(([grad, bild, name]) => knopf(`data-grad="${grad}"`, bild, name)).join('')}</div>
@@ -89,7 +92,8 @@ export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuSta
     {
         stille();
         if (auftrag) { auftrag = null; modell.zuruecksetzen(); neuStart(1); }
-        karte = null;
+        if (paare) markiere(null);
+        karte = paare = null;
         ansicht.hervor = new Set();
         ansicht.steht = false;
         document.body.classList.remove('im-spiel');
@@ -160,6 +164,96 @@ export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuSta
         auftrag = new Auftrag(modell, id, stufe);
         neuStart(1);
         zeigePhase();
+    }
+
+    function starteVerbinden()
+    {
+        beginne();
+        document.body.classList.add('im-spiel');
+        ansicht.steht = true;
+        paare = { erste: null, gefunden: 0 };
+        const arten = stufe === 'klein' ? WENIGE : ARTEN.map(({ id }) => id);
+        zeigeTafel({
+            titel: 'Wer braucht wen?', bild: 'paar', saetze: 'Tippe zwei an, die zusammengehören.',
+            inhalt: `<p class="punkte" role="img"></p><div class="paare">${arten.map((id) => knopf(`data-paar="${id}" aria-pressed="false"`, id, wer(id))).join('')}</div>`,
+        });
+        $('tafel').querySelector('.sagt').setAttribute('role', 'status');
+        zeigePunkte();
+    }
+
+    function zeigePunkte()
+    {
+        const { paare: ziel } = STUFEN[stufe];
+        const punkte = $('tafel').querySelector('.punkte');
+        punkte.innerHTML = Array.from({ length: ziel }, (_, i) => `<i class="${i < paare.gefunden ? 'voll' : ''}"></i>`).join('');
+        punkte.setAttribute('aria-label', `${paare.gefunden} von ${ziel} Paaren gefunden`);
+    }
+
+    function markiere(id)
+    {
+        paare.erste = id;
+        for (const a in marken) marken[a].classList.toggle('gewaehlt', a === id);
+        for (const k of $('tafel').querySelectorAll('[data-paar]')) k.setAttribute('aria-pressed', String(k.dataset.paar === id));
+    }
+
+    function tippePaar(id)
+    {
+        const { erste } = paare;
+        if (!erste || erste === id) return markiere(erste ? null : id);
+        markiere(null);
+        const hilfe = hilfeZwischen(erste, id);
+        const namen = `${wer(erste)} und ${wer(id)}`;
+        let satz = `${namen}: Hier leuchtet nichts. Probier ein anderes Paar!`;
+        if (hilfe.some((h) => ansicht.hervor.has(h))) satz = `${namen} leuchten schon. Suche ein neues Paar!`;
+        else if (hilfe.length)
+        {
+            hilfe.forEach((h) => ansicht.hervor.add(h));
+            paare.gefunden++;
+            satz = `Ja! ${hilfe.map((h) => KINDERVERBINDUNG[h].hilft).join(' ')}`;
+            zeigePunkte();
+        }
+        setzeText($('tafel').querySelector('.sagt'), satz);
+        vorlesetext = satz;
+        if (paare.gefunden === STUFEN[stufe].paare)
+        {
+            vergib('paare');
+            zeigeTafel({
+                titel: 'Geschafft!', bild: 'paar', saetze: `${satz} Schau, wie alles zusammenhängt!`,
+                inhalt: `<div class="sticker neu">${symbol('paar')}</div>${knopf('data-kind="paare"', 'neu', 'Noch einmal', 'gross gut')}`,
+            });
+        }
+        else if (liestVor()) vorleser.sprich(satz);
+    }
+
+    function zeigeHeft()
+    {
+        beginne();
+        const alle = [
+            ...AUFTRAEGE.filter((a) => a.stufen.includes(stufe) || stand.sticker.includes(`auftrag:${a.id}`)).map((a) => [`auftrag:${a.id}`, a.art, a.titel]),
+            ['paare', 'paar', 'Wer braucht wen?'],
+        ];
+        const hat = alle.filter(([id]) => stand.sticker.includes(id)).length;
+        zeigeTafel({
+            titel: 'Mein Forscherheft', bild: 'buch', saetze: hat === alle.length ? 'Du hast alle Sticker gesammelt!' : hat ? `Du hast ${hat} von ${alle.length} Stickern.` : 'Hier kommen deine Sticker hinein.',
+            inhalt: `<ul class="heft">${alle.map(([id, bild, name]) => {
+                const da = stand.sticker.includes(id);
+                return `<li><div class="sticker ${da ? '' : 'fehlt'}">${symbol(bild)}</div>${name}<span class="unsichtbar">${da ? ', gesammelt' : ', fehlt noch'}</span></li>`;
+            }).join('')}</ul>${hat ? '<button type="button" class="leise" data-kind="leeren">Heft leeren</button>' : ''}`,
+        });
+    }
+
+    function leereHeft()
+    {
+        const k = $('tafel').querySelector('[data-kind="leeren"]');
+        if (!k.dataset.sicher)
+        {
+            k.dataset.sicher = 'ja';
+            k.textContent = 'Wirklich alle Sticker abmachen?';
+            return;
+        }
+        stand.sticker = [];
+        speichere();
+        zeigeHeft();
     }
 
     const wer = (id) => KINDERART[id].name;
@@ -239,6 +333,9 @@ export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuSta
     const taten = {
         auftraege: zeigeAuftraege,
         zu: schliesse,
+        paare: starteVerbinden,
+        heft: zeigeHeft,
+        leeren: leereHeft,
         weiter: () => { auftrag.weiter(); zeigePhase(); },
         weg: () => { modell.entfernen(karte); $('tafel-titel').focus(); },
         her: () => { modell.wiederansiedeln(karte); $('tafel-titel').focus(); },
@@ -256,10 +353,11 @@ export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuSta
     document.addEventListener('click', (e) => {
         const k = e.target.closest('button');
         if (!k) return;
-        const { kind, stufe: neu, grad, auftrag: id, hilfe } = k.dataset;
+        const { kind, stufe: neu, grad, auftrag: id, hilfe, paar } = k.dataset;
         if (kind) taten[kind]();
         else if (grad) modell.setzeRegler('temperatur', Number(grad), true);
         else if (id) starteAuftrag(id);
+        else if (paar) tippePaar(paar);
         else if (hilfe) { auftrag.hilf(hilfe); zeigePhase(); }
         else if (neu)
         {
@@ -291,6 +389,11 @@ export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuSta
                 if (auftrag.phase !== 'raten') return true;
                 auftrag.rate(id);
                 if (auftrag.antwort) zeigePhase();
+                return true;
+            }
+            if (paare)
+            {
+                if (id && $('tafel').querySelector('.paare')) tippePaar(id);
                 return true;
             }
             if (id) zeigeArt(id);

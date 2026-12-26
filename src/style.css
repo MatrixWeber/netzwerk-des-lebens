@@ -265,6 +265,21 @@ body:not(.kinder-an) .nur-kinder, .kinder-an :is(.nur-profi, #links, #pult, #kar
 .sticker.neu { animation: kleben 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
 @keyframes kleben { from { scale: 2; opacity: 0; rotate: 20deg; } }
 
+.paare { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#kinder .paare button { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 76px; padding: 6px 2px; border: 3px solid transparent; border-radius: var(--form); background: #fffaf0; text-align: center; font-size: 15px; font-weight: 700; }
+#kinder .paare button:hover { border-color: var(--sonne); }
+#kinder .paare button[aria-pressed='true'] { background: var(--sonne); border-color: var(--tinte); }
+.punkte { display: flex; gap: 8px; margin: 0 0 14px; }
+.punkte i { width: 22px; height: 22px; border: 3px solid var(--tinte); border-radius: 50%; }
+.punkte .voll { background: var(--sonne); }
+.heft { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 8px; margin: 0; padding: 0; list-style: none; text-align: center; font-size: 15px; line-height: 1.2; }
+.heft .sticker { width: 84px; height: 84px; margin-bottom: 8px; border-width: 5px; }
+.heft li:nth-child(even) .sticker { rotate: 5deg; }
+#kinder .heft .symbol { width: 46px; height: 46px; }
+.heft .fehlt { border: 3px dashed var(--tinte); background: none; box-shadow: none; opacity: 0.45; }
+#tafel .leise { min-height: 48px; margin-top: 12px; text-decoration: underline; }
+.unsichtbar { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
 .gesicht { flex: none; width: 54px; height: 54px; color: var(--z); }
 .kopf-rund { fill: var(--z); }
 .gesicht .augen { fill: #fffaf0; }

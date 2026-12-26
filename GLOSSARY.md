@@ -115,3 +115,11 @@ _Avoid_: Mission, Quiz, Experiment
 **Spritzmittel**:
 Das Wort der **Kinderansicht** für **Pestizide**.
 _Avoid_: Gift
+
+**Sticker**:
+Das Andenken an ein abgeschlossenes Spiel. Jeder Sticker kommt höchstens einmal ins **Forscherheft**.
+_Avoid_: Punkt, Pokal, Abzeichen
+
+**Forscherheft**:
+Die Sammlung aller **Sticker** auf einem Gerät, ohne Namen.
+_Avoid_: Profil, Rangliste, Konto

@@ -181,7 +181,7 @@ function waehle(id)
 function passeAnsichtAn()
 {
     const breit = window.innerWidth > 900;
-    szene?.setzeVersatz(!breit ? 0 : kinder?.aktiv ? (kinder.tafelOffen ? 130 : -40) : ansicht.auswahl ? 20 : -130, kinder?.aktiv && kinder.tafelOffen ? 0.2 : 0);
+    szene?.setzeVersatz(!breit ? 0 : kinder?.aktiv ? (kinder.tafelOffen ? 130 : -40) : ansicht.auswahl ? 20 : -130, kinder?.aktiv && kinder.tafelOffen ? 0.13 : 0);
 }
 
 function zeigeRegler()

@@ -4,10 +4,10 @@ Interaktive 3D-Wiese, die zeigt, wie zehn Arten voneinander abhängen. **Vereinf
 
 ## Zwei Ansichten
 
-- **Kinderansicht** (Start): Altersstufe wählen, Tiere antippen, Wetter ändern und Forscher-Aufträge lösen. Gesichter statt Prozentwerten, große Knöpfe für Finger und Maus, auf Wunsch mit Vorlesen. Vorgelesen wird nur mit einer deutschen Stimme, die auf dem Gerät liegt; ohne sie fehlt der Knopf.
+- **Kinderansicht** (Start): Altersstufe wählen, Tiere antippen, Wetter ändern und Forscher-Aufträge lösen, bei „Wer braucht wen?“ Verbindungen finden und Sticker im Forscherheft sammeln. Gesichter statt Prozentwerten, große Knöpfe für Finger und Maus, auf Wunsch mit Vorlesen. Vorgelesen wird nur mit einer deutschen Stimme, die auf dem Gerät liegt; ohne sie fehlt der Knopf.
 - **Profi-Ansicht** (oben rechts): alle Werte, Regler, Experimente und das Ereignis-Log.
 
-Altersstufe, Ansicht und gelöste Aufträge merkt sich nur der Browser, ohne Namen und ohne Übertragung.
+Altersstufe, Ansicht und Sticker merkt sich nur der Browser, ohne Namen und ohne Übertragung.
 
 ## Starten
 
