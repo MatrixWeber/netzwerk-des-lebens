@@ -1,7 +1,9 @@
+import { SPRACHE } from './sprache.js';
+
 // Nur Stimmen, die auf dem Gerät liegen: Manche Browser schicken Texte sonst zum Sprechen ins Internet.
-export function deutscheStimme(stimmen)
+function passendeStimme(stimmen)
 {
-    return stimmen.find((s) => s.localService && /^de\b/i.test(s.lang.replace('_', '-'))) ?? null;
+    return stimmen.find((s) => s.localService && s.lang.toLowerCase().split(/[-_]/)[0] === SPRACHE) ?? null;
 }
 
 export function baueVorlesen(beiAenderung)
@@ -9,7 +11,7 @@ export function baueVorlesen(beiAenderung)
     const synth = window.speechSynthesis;
     let stimme = null;
     const suche = () => {
-        stimme = deutscheStimme(synth.getVoices());
+        stimme = passendeStimme(synth.getVoices());
         beiAenderung();
     };
     const vorleser = {

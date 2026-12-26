@@ -1,6 +1,8 @@
 @font-face { font-family: 'Young Serif'; src: url('@fontsource/young-serif/files/young-serif-latin-400-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Alegreya Sans'; src: url('@fontsource/alegreya-sans/files/alegreya-sans-latin-400-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Alegreya Sans'; font-weight: 700; src: url('@fontsource/alegreya-sans/files/alegreya-sans-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Alegreya Sans'; src: url('@fontsource/alegreya-sans/files/alegreya-sans-cyrillic-400-normal.woff2') format('woff2'); unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'Alegreya Sans'; font-weight: 700; src: url('@fontsource/alegreya-sans/files/alegreya-sans-cyrillic-700-normal.woff2') format('woff2'); unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
 
 :root {
     --papier: #f6eeda;
@@ -26,6 +28,8 @@ body { margin: 0; height: 100dvh; overflow: hidden; background: #3a3a5c; }
 #szene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 #szene:active { cursor: grabbing; }
 h1, h2, h3, summary, legend { font-family: 'Young Serif', serif; font-weight: 400; margin: 0; }
+/* Young Serif hat keine kyrillischen Buchstaben. */
+:lang(ru) :is(h1, h2, h3, summary, legend) { font-family: 'Alegreya Sans', sans-serif; font-weight: 700; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: 0; padding: 0; text-align: left; }
 button:disabled { cursor: default; opacity: 0.4; }
@@ -38,6 +42,8 @@ header { position: fixed; top: 16px; left: 20px; z-index: 2; pointer-events: non
 header > * { pointer-events: auto; }
 h1 { font-size: 30px; line-height: 1.1; color: #fff8e6; text-shadow: 0 2px 14px rgb(30 25 50 / 65%); }
 #modell-hinweis { margin-top: 6px; padding: 3px 10px; background: var(--tinte); color: var(--papier); border-radius: 3px; font-size: 14px; text-decoration: underline dotted; text-underline-offset: 3px; }
+.sprachwahl { margin: 6px 0 0 6px; padding: 3px 6px; border: 0; border-radius: 3px; background: var(--tinte); color: var(--papier); font: inherit; font-size: 14px; cursor: pointer; }
+#alter .sprachwahl { min-height: 44px; margin: 0 0 14px; padding: 4px 12px; font-size: 18px; }
 
 #links { position: fixed; z-index: 2; top: 92px; left: 20px; bottom: 20px; width: 264px; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
 #links > * { pointer-events: auto; }
@@ -61,7 +67,7 @@ summary { padding: 7px 12px; font-size: 17px; cursor: pointer; }
 #ereignisse { flex: 0 1 auto; min-height: 38px; overflow: auto; }
 #ereignisse summary { position: sticky; top: 0; background: var(--papier); }
 #log { list-style: none; margin: 0; padding: 0 12px 8px; }
-#log:empty::after { content: 'Noch ist alles im Gleichgewicht. Starte ein Experiment oder klicke eine Art an.'; color: var(--tinte-matt); }
+#log:empty::after { content: attr(data-leer); color: var(--tinte-matt); }
 #log li { border-left: 4px solid var(--z, var(--strich)); padding: 2px 0 2px 9px; margin-bottom: 7px; animation: eintrag 0.35s ease-out; }
 #log li.eingriff { font-style: italic; }
 #log button:hover { text-decoration: underline; }
@@ -319,6 +325,7 @@ body:not(.kinder-an) .nur-kinder, .kinder-an :is(.nur-profi, #links, #pult, #kar
 
 @media (max-width: 900px) {
     .kinder-an header { right: 12px; }
+    header .sprachwahl { position: fixed; top: 8px; right: 12px; margin: 0; min-height: 28px; }
     #ecke { top: 72px; right: auto; left: 12px; }
     #ecke button { font-size: 14px; padding-inline: 10px; }
     #spiele { left: 12px; right: 12px; bottom: 112px; top: auto; transform: none; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
@@ -334,7 +341,8 @@ body:not(.kinder-an) .nur-kinder, .kinder-an :is(.nur-profi, #links, #pult, #kar
     .kinder-an .ring { width: 48px; height: 48px; }
 }
 @media (max-width: 600px) {
-    #kinder #werkzeuge button { font-size: 12px; min-height: 60px; }
+    #modell-hinweis span + span { display: none; }
+    #kinder #werkzeuge button { min-width: min-content; font-size: 12px; min-height: 60px; white-space: normal; }
     #kinder #werkzeuge .symbol { width: 26px; height: 26px; }
     #kinder #spiele button { font-size: 13px; }
     #kinder .wahl button { min-height: 96px; }

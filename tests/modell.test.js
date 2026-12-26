@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ARTEN, REGLER, VERBINDUNGEN } from '../src/arten.js';
 import { kargheit, Modell } from '../src/modell.js';
+import { T } from '../src/sprache.js';
 
 const ids = ARTEN.map(({ id }) => id);
 
@@ -60,15 +61,15 @@ describe('Folgen', () => {
 
     it('Pestizid-Sommer: Insekten leiden direkt, Fledermäuse über ihre Beute', () => {
         const m = nach(100, (x) => x.starteExperiment('pestizide'));
-        expect(meldung(m, 'hummel', 'gekippt').text).toContain('Pestizide');
+        expect(meldung(m, 'hummel', 'gekippt').text).toContain(T.umwelt.pestizide.ursache);
         expect(meldung(m, 'fledermaus', 'gekippt').ursacheArt).toBe('falter');
     });
 
     it('Dürre: Boden und Blumen leiden direkt, Hummeln über die Blumen', () => {
         const m = nach(100, (x) => x.starteExperiment('duerre'));
-        expect(meldung(m, 'regenwurm', 'gekippt').text).toContain('zu trocken');
-        expect(meldung(m, 'blumen', 'gekippt').text).toContain('zu trocken');
-        expect(meldung(m, 'blumen', 'verschwunden').text).toContain('zu trocken');
+        expect(meldung(m, 'regenwurm', 'gekippt').text).toContain(T.umwelt.trocken.ursache);
+        expect(meldung(m, 'blumen', 'gekippt').text).toContain(T.umwelt.trocken.ursache);
+        expect(meldung(m, 'blumen', 'verschwunden').text).toContain(T.umwelt.trocken.ursache);
         expect(meldung(m, 'hummel', 'gekippt').ursacheArt).toBe('blumen');
     });
 
@@ -80,7 +81,7 @@ describe('Folgen', () => {
         for (const id of ids) expect(['gekippt', 'verschwunden'], id).not.toContain(kuehl.zustand[id]);
         for (const id of ['blumen', 'hummel', 'falter', 'fledermaus']) expect(kalt.zustand[id], id).toBe('verschwunden');
         expect(kalt.zustand.marienkaefer).toBe('gekippt');
-        expect(kalt.log.some((e) => e.art === 'falter' && e.text.includes('zu kalt'))).toBe(true);
+        expect(kalt.log.some((e) => e.art === 'falter' && e.text.includes(T.umwelt.kalt.ursache))).toBe(true);
     });
 
     it.each([[10, false], [8, false], [5, false], [10, true], [8, true], [5, true]])('Eichen wachsen bei %d °C nicht über den Normalbestand hinaus (ohne Hummeln: %s)', (grad, ohneHummeln) => {
@@ -106,7 +107,7 @@ describe('Regen', () => {
         m.setzeRegen('aus');
         mitWetter(m, 300, 4);
         for (const id of ids) expect(m.zustand[id], id).toBe('verschwunden');
-        expect(meldung(m, 'blumen', 'geschwaecht').text).toContain('zu lange nicht geregnet');
+        expect(meldung(m, 'blumen', 'geschwaecht').text).toContain(T.umwelt.duerre.ursache);
         expect(m.log.find((e) => e.zustand === 'verschwunden').art).toBe('eiche');
     });
 
@@ -146,7 +147,7 @@ describe('Eingriffe', () => {
         m.vor(300);
         expect(m.zustand.hummel).toBe('stabil');
         expect(m.zustand.blumen).toBe('stabil');
-        expect(meldung(m, 'blumen', 'stabil').text).toContain('mehr Erdhummeln');
+        expect(meldung(m, 'blumen', 'stabil').text).toContain(T.log.dankArt('hummel', true));
     });
 
     it('nennt den Grund, wenn das Wiederansiedeln scheitert', () => {
@@ -154,7 +155,7 @@ describe('Eingriffe', () => {
         m.wiederansiedeln('regenwurm');
         m.vor(100);
         expect(m.zustand.regenwurm).toBe('verschwunden');
-        expect(m.log.find((e) => e.art === 'regenwurm').text).toContain('zu trocken');
+        expect(m.log.find((e) => e.art === 'regenwurm').text).toContain(T.umwelt.trocken.ursache);
     });
 
     it('erholt sich erst ab 35 % vom Kippen', () => {

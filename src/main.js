@@ -3,11 +3,15 @@ import { ARTEN, EXPERIMENTE, REGEN, REGLER, VERBINDUNGEN, ZUSTAENDE } from './ar
 import { baueKinder } from './kinder.js';
 import { artVon, Modell } from './modell.js';
 import { wassermangel } from './regen.js';
+import { T, uebersetzeSeite } from './sprache.js';
 import { gesicht, symbol } from './symbole.js';
 import { erzeugeSzene } from './szene.js';
 
+uebersetzeSeite();
+
 const $ = (id) => document.getElementById(id);
-const prozent = (b) => `${Math.round(b * 100)} %`;
+const P = T.profi;
+const prozent = (b) => T.groesse(Math.round(b * 100), '%');
 const modell = new Modell();
 // hervor: Verbindungen „von>zu“, die dauerhaft leuchten. steht: Das Modell ruht, die Tiere bewegen sich weiter.
 const ansicht = { auswahl: null, alleLinien: false, pausiert: false, hervor: new Set(), steht: false };
@@ -15,11 +19,11 @@ let kinder = null;
 let tempo = 1;
 let letzteMeldung = 0;
 
-const TEMPI = [[0, '❚❚', 'Pause'], [1, '1×', 'Normales Tempo: eine Woche pro Sekunde'], [4, '4×', 'Vierfaches Tempo'], [12, '12×', 'Zwölffaches Tempo']];
-$('tempo').innerHTML = TEMPI.map(([t, text, titel]) => `<button type="button" data-tempo="${t}" aria-label="${titel}" title="${titel}">${text}</button>`).join('');
+const TEMPI = [[0, '❚❚'], [1, '1×'], [4, '4×'], [12, '12×']];
+$('tempo').innerHTML = TEMPI.map(([t, text], i) => `<button type="button" data-tempo="${t}" aria-label="${P.tempi[i]}" title="${P.tempi[i]}">${text}</button>`).join('');
 $('artenliste').innerHTML = ARTEN.map(({ id, name }) => `<li><button type="button" data-art="${id}">${symbol(id)}<span class="name">${name}</span><span class="wert"></span><span class="siegel"></span></button></li>`).join('');
 $('marken').innerHTML = ARTEN.map(({ id, name }) => `<button type="button" class="marke" tabindex="-1" data-art="${id}"><span class="ring">${symbol(id)}<span class="siegel"></span>${gesicht()}</span><span class="schild">${name}</span></button>`).join('');
-$('regen').insertAdjacentHTML('beforeend', `<div class="gruppe">${symbol('regen')}<b>Regen</b>${Object.entries(REGEN).map(([id, name]) => `<button type="button" data-regen="${id}" aria-label="Regen: ${name}">${name}</button>`).join('')}</div>`);
+$('regen').insertAdjacentHTML('beforeend', `<div class="gruppe">${symbol('regen')}<b>${T.seite.regen}</b>${Object.entries(REGEN).map(([id, name]) => `<button type="button" data-regen="${id}" aria-label="${T.seite.regen}: ${name}">${name}</button>`).join('')}</div>`);
 $('umwelt').insertAdjacentHTML('beforeend', Object.entries(REGLER).map(([id, r]) => `<label><span>${r.name}</span><output id="wert-${id}"></output><input type="range" id="${id}" data-regler="${id}" min="${r.min}" max="${r.max}" value="${r.start}">${r.hinweis ? `<small>${r.hinweis}</small>` : ''}</label>`).join(''));
 $('experimente').insertAdjacentHTML('beforeend', EXPERIMENTE.map(({ id, name }) => `<button type="button" data-experiment="${id}">${name}</button>`).join(''));
 
@@ -37,10 +41,10 @@ function trend(id)
 {
     const v = modell.verlauf[id];
     const delta = modell.bestand[id] - v[Math.max(0, v.length - 5)];
-    if (modell.bestand[id] === 0) return ['', 'nicht mehr vorhanden'];
-    if (delta > 0.015) return ['↗', 'nimmt zu'];
-    if (delta < -0.015) return ['↘', 'nimmt ab'];
-    return ['→', 'gleichbleibend'];
+    if (modell.bestand[id] === 0) return ['', P.trend.weg];
+    if (delta > 0.015) return ['↗', P.trend.mehr];
+    if (delta < -0.015) return ['↘', P.trend.weniger];
+    return ['→', P.trend.gleich];
 }
 
 function kurve(id)
@@ -53,19 +57,19 @@ function kurve(id)
 
 function einfluss(id)
 {
-    if (modell.bestand[id] === 0) return 'Diese Art fehlt. Sie kehrt nur zurück, wenn du sie wiederansiedelst.';
+    if (modell.bestand[id] === 0) return P.fehlt;
     const liste = modell.einfluesse(id);
     const schlecht = modell.staerksteBelastung(id);
-    if (schlecht.wert < -0.03) return `Belastet, weil ${schlecht.ursache}.`;
+    if (schlecht.wert < -0.03) return P.belastet(schlecht.ursache);
     const gut = liste.reduce((a, b) => (b.wert > a.wert ? b : a));
-    if (gut.wert > 0.03) return `Profitiert von ${gut.verbindung.typ === 'bremst' ? 'weniger' : 'mehr'} ${artVon[gut.von].name}.`;
-    return 'Nichts belastet diese Art deutlich.';
+    if (gut.wert > 0.03) return P.profitiert(gut.von, gut.verbindung.typ !== 'bremst');
+    return P.nichts;
 }
 
 function beziehungen(titel, liste, seite)
 {
     if (!liste.length) return '';
-    return `<h3>${titel}</h3><ul class="beziehungen">${liste.map((v) => `<li><button type="button" data-art="${v[seite]}">${symbol(v[seite])}<span>${artVon[v[seite]].name}</span><small>${v.grund}${v.lebenswichtig ? ' · <b>lebenswichtig</b>' : ''}</small></button></li>`).join('')}</ul>`;
+    return `<h3>${titel}</h3><ul class="beziehungen">${liste.map((v) => `<li><button type="button" data-art="${v[seite]}">${symbol(v[seite])}<span>${artVon[v[seite]].name}</span><small>${v.grund}${v.lebenswichtig ? ` · <b>${P.lebenswichtig}</b>` : ''}</small></button></li>`).join('')}</ul>`;
 }
 
 function baueKarte()
@@ -82,23 +86,23 @@ function baueKarte()
     const art = artVon[id];
     const filter = (seite, typ) => VERBINDUNGEN.filter((v) => v[seite] === id && v.typ === typ);
     $('karte').innerHTML = `
-        <button type="button" id="schliessen" aria-label="Info schließen">✕</button>
+        <button type="button" id="schliessen" aria-label="${P.schliessen}">✕</button>
         <div class="kopf">${symbol(id)}<div><p class="gruppe-name">${art.gruppe} · ${art.aktiv}</p><h2 tabindex="-1">${art.name}</h2></div></div>
         <p class="rolle">${art.rolle}</p>
         <p>${art.aufgabe}</p>
         <div class="entwicklung"><strong id="k-bestand"></strong><span><span id="k-zustand"></span><br><span id="k-trend"></span></span></div>
-        <svg id="k-kurve" viewBox="0 0 260 64" preserveAspectRatio="none" role="img" aria-label="Verlauf des Bestands. Obere Linie: Normalwert, untere Linie: Kipppunkt."></svg>
-        <p class="achse"><span>Verlauf der letzten Wochen</span><span>– – Normal &nbsp; <i>– – Kipppunkt</i></span></p>
+        <svg id="k-kurve" viewBox="0 0 260 64" preserveAspectRatio="none" role="img" aria-label="${P.kurve}"></svg>
+        <p class="achse"><span>${P.verlauf}</span><span>– – ${P.normal} &nbsp; <i>– – ${P.kipppunkt}</i></span></p>
         <p id="k-einfluss"></p>
         <div class="eingriffe">
-            <button type="button" data-eingriff="staerken">Stärken</button>
-            <button type="button" data-eingriff="entfernen">Entfernen</button>
-            <button type="button" data-eingriff="wiederansiedeln">Wiederansiedeln</button>
+            <button type="button" data-eingriff="staerken">${P.staerken}</button>
+            <button type="button" data-eingriff="entfernen">${P.entfernen}</button>
+            <button type="button" data-eingriff="wiederansiedeln">${P.wiederansiedeln}</button>
         </div>
-        ${beziehungen('Braucht', filter('zu', 'foerdert'), 'von')}
-        ${beziehungen('Hilft', filter('von', 'foerdert'), 'zu')}
-        ${beziehungen('Wird gebremst durch', filter('zu', 'bremst'), 'von')}
-        ${beziehungen('Bremst', filter('von', 'bremst'), 'zu')}`;
+        ${beziehungen(P.braucht, filter('zu', 'foerdert'), 'von')}
+        ${beziehungen(P.hilft, filter('von', 'foerdert'), 'zu')}
+        ${beziehungen(P.gebremst, filter('zu', 'bremst'), 'von')}
+        ${beziehungen(P.bremst, filter('von', 'bremst'), 'zu')}`;
     $('karte').scrollTop = 0;
 }
 
@@ -109,7 +113,7 @@ function setzeText(el, text)
 
 function aktualisiere()
 {
-    setzeText($('woche'), `Woche ${Math.floor(modell.woche)}`);
+    setzeText($('woche'), P.woche(Math.floor(modell.woche)));
     for (const { id, name } of ARTEN)
     {
         const zustand = modell.zustand[id];
@@ -129,11 +133,11 @@ function aktualisiere()
         marken[id].style.setProperty('--fuellung', `${Math.min(100, modell.bestand[id] * 100)}%`);
     }
     const { regen, durst } = modell;
-    setzeText($('boden'), regen > 0.1 ? 'Es regnet' : wassermangel(regen, durst) > 0 ? 'Boden ausgetrocknet' : durst > 0.5 ? 'Boden trocken' : 'Boden feucht');
+    setzeText($('boden'), regen > 0.1 ? P.regnet : wassermangel(regen, durst) > 0 ? P.ausgetrocknet : durst > 0.5 ? P.trocken : P.feucht);
     $('boden').classList.toggle('warnung', wassermangel(regen, durst) > 0);
     const moeglich = Boolean(szene?.fahrtMoeglich());
     $('eichhoernchen').disabled = !moeglich;
-    setzeText($('eichhoernchen'), moeglich || !szene ? 'Als Eichhörnchen erleben' : 'Ohne Eichen kein Eichhörnchen');
+    setzeText($('eichhoernchen'), moeglich || !szene ? P.eichhoernchen : P.ohneEichen);
     const id = kinder?.aktiv ? null : ansicht.auswahl;
     if (id)
     {
@@ -160,7 +164,7 @@ function zeigeMeldungen()
         const li = document.createElement('li');
         li.dataset.zustand = e.zustand ?? '';
         li.classList.toggle('eingriff', Boolean(e.eingriff));
-        li.innerHTML = `<${e.art ? `button type="button" data-art="${e.art}"` : 'div'}><small>Woche ${e.woche}</small>${e.text}</${e.art ? 'button' : 'div'}>`;
+        li.innerHTML = `<${e.art ? `button type="button" data-art="${e.art}"` : 'div'}><small>${P.woche(e.woche)}</small>${e.text}</${e.art ? 'button' : 'div'}>`;
         $('log').prepend(li);
         if (e.schlechter && (!kinder?.aktiv || kinder.meldet(e))) szene?.impuls(e);
     }
@@ -190,8 +194,8 @@ function zeigeRegler()
     for (const [id, r] of Object.entries(REGLER))
     {
         $(id).value = modell.regler[id];
-        setzeText($(`wert-${id}`), `${modell.regler[id]} ${r.einheit}`);
-        $(id).setAttribute('aria-valuetext', `${modell.regler[id]} ${r.einheit}`);
+        setzeText($(`wert-${id}`), T.groesse(modell.regler[id], r.einheit));
+        $(id).setAttribute('aria-valuetext', T.groesse(modell.regler[id], r.einheit));
     }
 }
 
@@ -296,7 +300,7 @@ try
 catch (fehler)
 {
     console.error(fehler);
-    $('marken').innerHTML = '<p class="fehler blatt">Die 3D-Ansicht konnte nicht starten. Bitte aktiviere WebGL 2 oder nutze einen aktuellen Browser. Liste, Steuerung und Ereignisse funktionieren trotzdem.</p>';
+    $('marken').innerHTML = `<p class="fehler blatt">${P.keine3d}</p>`;
 }
 window.addEventListener('resize', passeAnsichtAn);
 setzeTempo(1);

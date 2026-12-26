@@ -3,6 +3,7 @@ import { ARTEN, REGLER, VERBINDUNGEN } from '../src/arten.js';
 import { Auftrag, AUFTRAEGE, auftraegeFuer } from '../src/auftraege.js';
 import { befinden, hilfeZwischen, KINDERVERBINDUNG, klageUeber, STUFEN } from '../src/kindertexte.js';
 import { Modell } from '../src/modell.js';
+import { T } from '../src/sprache.js';
 
 // Spielt wie im Browser: Sekunden laufen weiter, bis eine neue Phase beginnt.
 function spiele(auftrag, sekunden = 40)
@@ -78,20 +79,20 @@ describe('Kindertexte', () => {
         }
         const m = new Modell();
         m.durst = 1;
-        expect(befinden(m, 'eiche')).toContain('Durst');
+        expect(befinden(m, 'eiche')).toContain(T.umwelt.duerre.klage);
     });
 
     it('nennen den Grund, das Verschwinden und die Erholung', () => {
         const m = new Modell();
-        expect(befinden(m, 'marienkaefer')).toBe('Mir geht es gut.');
+        expect(befinden(m, 'marienkaefer')).toBe(T.kinder.gut);
         m.entfernen('blattlaus');
         m.vor(5);
-        expect(befinden(m, 'marienkaefer')).toBe('Ich habe Hunger, mir fehlen Blattläuse.');
-        expect(befinden(m, 'blattlaus')).toBe('Hier gibt es keine Blattläuse mehr.');
+        expect(befinden(m, 'marienkaefer')).toBe(T.verbindungen['blattlaus>marienkaefer'].klage);
+        expect(befinden(m, 'blattlaus')).toBe(T.kinder.keineMehr('blattlaus'));
         m.zuruecksetzen();
         m.entfernen('marienkaefer');
         m.wiederansiedeln('marienkaefer');
-        expect(befinden(m, 'marienkaefer')).toBe('Ich erhole mich gerade.');
+        expect(befinden(m, 'marienkaefer')).toBe(T.kinder.erhole);
     });
 
     it('erkennen Paare in beiden Reihenfolgen', () => {

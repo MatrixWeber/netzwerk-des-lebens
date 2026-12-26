@@ -1,13 +1,14 @@
-import { KINDERART, STUFEN } from './kindertexte.js';
+import { STUFEN } from './kindertexte.js';
+import { T } from './sprache.js';
 
 export const SPRITZEN = 85;
 
 export const HILFEN = {
     zurueck: { symbol: 'zurueck', tu: (m) => { for (const id in m.bestand) m.wiederansiedeln(id); } },
-    regen: { name: 'Regen machen', symbol: 'regen', tu: (m) => m.setzeRegen('an') },
-    sauber: { name: 'Spritzmittel abstellen', symbol: 'sauber', tu: (m) => m.setzeRegler('pestizide', 0) },
-    warm: { name: 'Wärmer machen', symbol: 'sonne' },
-    spritzen: { name: 'Spritzmittel streuen', symbol: 'spritze' },
+    regen: { name: T.hilfen.regen, symbol: 'regen', tu: (m) => m.setzeRegen('an') },
+    sauber: { name: T.hilfen.sauber, symbol: 'sauber', tu: (m) => m.setzeRegler('pestizide', 0) },
+    warm: { name: T.hilfen.warm, symbol: 'sonne' },
+    spritzen: { name: T.hilfen.spritzen, symbol: 'spritze' },
 };
 
 const geschwaecht = (id) => (m) => m.zustand[id] !== 'stabil';
@@ -17,56 +18,37 @@ const ohne = (id) => (m) => m.entfernen(id);
 // Texte sind Satzlisten, je Altersstufe werden ein bis drei Sätze gezeigt.
 export const AUFTRAEGE = [
     {
-        id: 'hummeln', art: 'hummel', titel: 'Die Hummeln sind weg', stufen: ['klein', 'mittel', 'gross'],
+        id: 'hummeln', art: 'hummel', stufen: ['klein', 'mittel', 'gross'],
         start: ohne('hummel'), antworten: ['blumen', 'regenwurm', 'marienkaefer', 'pilze'], treffer: geschwaecht('blumen'),
-        frage: ['Wer vermisst die Hummeln zuerst?', 'Überleg mal: Wen besuchen Hummeln jeden Tag?'],
-        loesung: ['Die Blumen vermissen die Hummeln.', 'Ohne Hummeln kommt zu wenig Pollen von Blume zu Blume.', 'Dann bilden die Blumen kaum Samen, und es wachsen weniger nach.'],
-        verbindung: 'hummel>blumen', rettung: ['zurueck'], falsch: ['warm', 'spritzen', 'regen'], tipp: 'Schau genau: Wer fehlt auf der Wiese?',
-        geschafft: ['Die Hummeln sind zurück, und die Blumen blühen wieder.', 'Beide brauchen einander: Hummeln bekommen Futter, Blumen bekommen Pollen.'],
+        verbindung: 'hummel>blumen', rettung: ['zurueck'], falsch: ['warm', 'spritzen', 'regen'],
     },
     {
-        id: 'blattlaeuse', art: 'blattlaus', titel: 'Die Blattläuse sind weg', stufen: ['klein', 'mittel', 'gross'],
+        id: 'blattlaeuse', art: 'blattlaus', stufen: ['klein', 'mittel', 'gross'],
         start: ohne('blattlaus'), antworten: ['marienkaefer', 'hummel', 'fledermaus', 'eiche'], treffer: geschwaecht('marienkaefer'),
-        frage: ['Wer bekommt jetzt Hunger?', 'Überleg mal: Wer frisst am liebsten Blattläuse?'],
-        loesung: ['Die Marienkäfer haben Hunger.', 'Blattläuse sind ihr wichtigstes Futter.', 'Auch Tiere, die uns lästig sind, werden also gebraucht.'],
-        verbindung: 'blattlaus>marienkaefer', rettung: ['zurueck'], falsch: ['regen', 'warm', 'spritzen'], tipp: 'Was fressen Marienkäfer?',
-        geschafft: ['Die Marienkäfer sind wieder satt.', 'Ein paar Blattläuse gehören zu jeder gesunden Wiese.'],
+        verbindung: 'blattlaus>marienkaefer', rettung: ['zurueck'], falsch: ['regen', 'warm', 'spritzen'],
     },
     {
-        id: 'regen', art: 'regen', titel: 'Der Regen bleibt aus', stufen: ['klein', 'mittel', 'gross'],
+        id: 'regen', art: 'regen', stufen: ['klein', 'mittel', 'gross'],
         start: (m) => { m.setzeRegen('aus'); m.durst = 0.95; }, treffer: geschwaecht('blumen'),
-        zuschauen: ['Schau mal, was mit der Wiese passiert.', 'Es hat lange nicht geregnet.'],
-        frage: ['Alle haben Durst. Was braucht die Wiese?'],
-        rettung: ['regen'], falsch: ['warm', 'spritzen'], tipp: 'Was trinken Pflanzen?',
-        geschafft: ['Der Regen macht die Wiese wieder grün.', 'Pflanzen trinken mit den Wurzeln, und Tiere brauchen die Pflanzen.', 'Darum trifft eine lange Trockenheit am Ende alle.'],
+        rettung: ['regen'], falsch: ['warm', 'spritzen'],
     },
     {
-        id: 'falter', art: 'falter', titel: 'Die Nachtfalter sind weg', stufen: ['mittel', 'gross'],
+        id: 'falter', art: 'falter', stufen: ['mittel', 'gross'],
         start: ohne('falter'), antworten: ['fledermaus', 'marienkaefer', 'regenwurm', 'kohlmeise'], treffer: geschwaecht('fledermaus'),
-        frage: ['Wer bekommt zuerst Hunger?', 'Überleg mal: Wer jagt in der Nacht?'],
-        loesung: ['Die Fledermäuse haben Hunger.', 'Sie fressen vor allem Falter und andere Insekten, die nachts fliegen.', 'Auch den Meisen fehlen bald Raupen, sie finden aber leichter anderes Futter.'],
-        verbindung: 'falter>fledermaus', rettung: ['zurueck'], falsch: ['regen', 'warm', 'spritzen'], tipp: 'Was fressen Fledermäuse?',
-        geschafft: ['Die Fledermäuse jagen wieder.', 'Nachtfalter mögen dunkle Nächte und viele Blumen.'],
+        verbindung: 'falter>fledermaus', rettung: ['zurueck'], falsch: ['regen', 'warm', 'spritzen'],
     },
     {
-        id: 'marienkaefer', art: 'marienkaefer', titel: 'Die Marienkäfer sind weg', stufen: ['mittel', 'gross'],
+        id: 'marienkaefer', art: 'marienkaefer', stufen: ['mittel', 'gross'],
         start: ohne('marienkaefer'), antworten: ['blattlaus', 'falter', 'regenwurm', 'hummel'], treffer: (m) => m.bestand.blattlaus > 1.3,
-        frage: ['Von wem gibt es jetzt immer mehr?', 'Überleg mal: Wen haben die Marienkäfer gefressen?'],
-        loesung: ['Es gibt immer mehr Blattläuse.', 'Niemand frisst sie mehr so eifrig wie die Marienkäfer.', 'Viele Blattläuse trinken viel Pflanzensaft, das schwächt die Blumen.'],
-        verbindung: 'marienkaefer>blattlaus', rettung: ['zurueck'], falsch: ['regen', 'warm'], tipp: 'Wer hat die Blattläuse bisher gefressen?',
-        geschafft: ['Die Marienkäfer passen wieder auf die Blumen auf.', 'So bleibt die Zahl der Blattläuse im Gleichgewicht.'],
+        verbindung: 'marienkaefer>blattlaus', rettung: ['zurueck'], falsch: ['regen', 'warm'],
     },
     {
-        id: 'spritzmittel', art: 'spritze', titel: 'Spritzmittel auf der Wiese', stufen: ['gross'],
+        id: 'spritzmittel', art: 'spritze', stufen: ['gross'],
         start: (m) => m.setzeRegler('pestizide', SPRITZEN), antworten: ['hummel', 'kohlmeise', 'eiche', 'pilze'], treffer: geschwaecht('hummel'),
-        frage: ['Wen trifft das Spritzmittel zuerst?', 'Es soll Schädlinge töten.', 'Aber es unterscheidet nicht gut zwischen den Tieren.'],
-        loesung: ['Die Hummeln trifft es zuerst.', 'Das Mittel schadet vielen Insekten, auch den nützlichen.', 'Schau weiter zu, was danach passiert.'],
         danach: (m) => m.bestand.hummel === 0,
-        folge: ['Jetzt sind die Hummeln weg.', 'Dadurch gibt es weniger Blumen und weniger Falter, und die Fledermäuse hungern.', 'So eine Folge nennt man Kettenreaktion.'],
-        rettung: ['sauber', 'zurueck'], falsch: ['warm', 'regen'], tipp: 'Sorge zuerst für eine saubere Wiese. Hol danach zurück, wer fehlt.',
-        geschafft: ['Die Wiese ist wieder sauber und voller Leben.', 'Abstellen allein genügte nicht: Wer ganz verschwunden ist, kommt hier nicht von selbst zurück.'],
+        rettung: ['sauber', 'zurueck'], falsch: ['warm', 'regen'],
     },
-];
+].map((a) => ({ ...a, ...T.auftraege[a.id] }));
 
 export const auftraegeFuer = (stufe) => AUFTRAEGE.filter((a) => a.stufen.includes(stufe));
 
@@ -92,7 +74,7 @@ export class Auftrag
         this.phase = this.antworten.length ? 'raten' : 'zuschauen';
         modell.zuruecksetzen();
         this.vorlage.start(modell);
-        this.zurueck = `${Object.keys(KINDERART).filter((a) => modell.bestand[a] === 0).map((a) => KINDERART[a].name).join(' und ') || 'Tiere'} zurückholen`;
+        this.zurueck = T.kinder.holeZurueck(Object.keys(modell.bestand).filter((a) => modell.bestand[a] === 0));
     }
 
     // 0 hält das Modell an, solange gelesen und gewählt wird.

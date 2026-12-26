@@ -1,10 +1,14 @@
-import { ARTEN, EXPERIMENTE, RANG, REGEN, REGLER, VERBINDUNGEN, ZUSTAENDE } from './arten.js';
+import { ARTEN, EXPERIMENTE, RANG, REGEN, REGLER, VERBINDUNGEN } from './arten.js';
 import { regenstaerke, trockne, wassermangel } from './regen.js';
+import { T } from './sprache.js';
 
 const SCHRITT = 0.25; // Wochen
 const GENUG = 0.8; // Ab diesem Bestand versorgt ein Partner die anderen vollständig.
 const VERLAUF_WOCHEN = 120;
 const LOG_MAX = 80;
+
+// Belastung durch die Umwelt. Die Kennung führt in jeder Sprache zum passenden Satz.
+const umwelt = (id) => ({ umwelt: id, ursache: T.umwelt[id].ursache });
 
 export const artVon = Object.fromEntries(ARTEN.map((art) => [art.id, art]));
 
@@ -66,18 +70,18 @@ export class Modell
         const { klima } = artVon[id];
         const mangel = wassermangel(this.regen, this.durst);
         const nass = Math.max(this.regler.feuchtigkeit * (1 - mangel), 60 * this.regen);
-        for (const [regler, zuTief, zuHoch] of [['temperatur', 'es zu kalt ist', 'es zu heiß ist'], ['feuchtigkeit', 'es zu trocken ist', 'es zu nass ist']])
+        for (const [regler, zuTief, zuHoch] of [['temperatur', 'kalt', 'heiss'], ['feuchtigkeit', 'trocken', 'nass']])
         {
             const [unten, oben, zuviel, zuwenig = zuviel] = klima[regler];
             const wert = regler === 'feuchtigkeit' ? nass : this.regler[regler];
             const verlust = Math.max((unten - wert) * zuwenig, (wert - oben) * zuviel, 0);
-            liste.push({ schluessel: regler, wert: -verlust, ursache: wert < unten ? zuTief : zuHoch });
+            liste.push({ schluessel: regler, wert: -verlust, ...umwelt(wert < unten ? zuTief : zuHoch) });
         }
         // Ganz ohne Wasser verdurstet auf Dauer jede Art, auch wenn sie Trockenheit sonst gut verträgt.
         const trocken = liste.at(-1);
-        if (mangel > 0) Object.assign(trocken, { wert: trocken.wert - mangel * 0.85, ursache: 'es zu lange nicht geregnet hat' });
-        liste.push({ schluessel: 'pestizide', wert: -this.regler.pestizide / 100 * klima.pestizide, ursache: 'die Belastung durch Pestizide zu hoch ist' });
-        liste.push({ schluessel: 'stoerungen', wert: -this.regler.stoerungen / 100 * klima.stoerungen, ursache: 'Mähen, Lärm und Licht zu stark stören' });
+        if (mangel > 0) Object.assign(trocken, { wert: trocken.wert - mangel * 0.85, ...umwelt('duerre') });
+        liste.push({ schluessel: 'pestizide', wert: -this.regler.pestizide / 100 * klima.pestizide, ...umwelt('pestizide') });
+        liste.push({ schluessel: 'stoerungen', wert: -this.regler.stoerungen / 100 * klima.stoerungen, ...umwelt('stoerungen') });
         return liste;
     }
 
@@ -99,7 +103,7 @@ export class Modell
     {
         if (modus === this.regenModus) return;
         this.regenModus = modus;
-        this.melde({ eingriff: true, text: `Regen: ${REGEN[modus]}` });
+        this.melde({ eingriff: true, text: `${T.seite.regen}: ${REGEN[modus]}` });
     }
 
     vor(wochen)
@@ -142,15 +146,14 @@ export class Modell
         const jetzt = zustandFuer(this.bestand[id], vorher);
         if (jetzt === vorher) return;
         this.zustand[id] = jetzt;
-        const { name } = artVon[id];
         const schlechter = RANG.indexOf(jetzt) > RANG.indexOf(vorher);
         if (schlechter)
         {
             const belastung = this.staerksteBelastung(id);
             this.beiAbstieg[id] = this.einfluesse(id);
             // Nach „Stärken“ kann ein Bestand auch ohne Belastung auf seinen Normalwert zurückfallen.
-            const grund = belastung.wert < 0 ? `, weil ${belastung.ursache}` : '';
-            this.melde({ art: id, zustand: jetzt, schlechter, ursacheArt: belastung.von, text: `${name} sind ${ZUSTAENDE[jetzt].name}${grund}.` });
+            const ursache = belastung.wert < 0 ? belastung.ursache : '';
+            this.melde({ art: id, zustand: jetzt, schlechter, ursacheArt: belastung.von, text: T.log.schlechter(id, jetzt, ursache) });
             return;
         }
         const damals = Object.fromEntries((this.beiAbstieg[id] ?? []).map((e) => [e.schluessel, e.wert]));
@@ -158,9 +161,9 @@ export class Modell
             .map((e) => ({ ...e, plus: e.wert - (damals[e.schluessel] ?? e.wert) }))
             .reduce((a, b) => (b.plus > a.plus ? b : a));
         const dank = hilfe.plus < 0.02 ? ''
-            : hilfe.von ? `, vor allem durch ${hilfe.verbindung.typ === 'bremst' ? 'weniger' : 'mehr'} ${artVon[hilfe.von].name}`
-                : `, vor allem durch bessere Werte bei ${REGLER[hilfe.schluessel].name}`;
-        this.melde({ art: id, zustand: jetzt, schlechter, text: `${name} erholen sich (${ZUSTAENDE[jetzt].name})${dank}.` });
+            : hilfe.von ? T.log.dankArt(hilfe.von, hilfe.verbindung.typ !== 'bremst')
+                : T.log.dankRegler(REGLER[hilfe.schluessel].name);
+        this.melde({ art: id, zustand: jetzt, schlechter, text: T.log.erholt(id, jetzt, dank) });
     }
 
     melde(eintrag)
@@ -175,14 +178,14 @@ export class Modell
         this.bestand[id] = 0;
         this.zustand[id] = 'verschwunden';
         this.beiAbstieg[id] = this.einfluesse(id);
-        this.melde({ art: id, zustand: 'verschwunden', schlechter: true, eingriff: true, text: `Du hast ${artVon[id].name} entfernt.` });
+        this.melde({ art: id, zustand: 'verschwunden', schlechter: true, eingriff: true, text: T.log.entfernt(id) });
     }
 
     staerken(id)
     {
         if (this.bestand[id] === 0) return;
         this.bestand[id] = Math.min(2, this.bestand[id] + 0.3);
-        this.melde({ art: id, eingriff: true, text: `Du hast ${artVon[id].name} gestärkt.` });
+        this.melde({ art: id, eingriff: true, text: T.log.gestaerkt(id) });
         this.pruefeZustand(id);
     }
 
@@ -191,7 +194,7 @@ export class Modell
         if (this.bestand[id] !== 0) return;
         this.bestand[id] = 0.3;
         this.zustand[id] = 'geschwaecht';
-        this.melde({ art: id, zustand: 'geschwaecht', eingriff: true, text: `Du hast ${artVon[id].name} wiederangesiedelt.` });
+        this.melde({ art: id, zustand: 'geschwaecht', eingriff: true, text: T.log.wiederangesiedelt(id) });
     }
 
     setzeRegler(id, wert, melden = false)
@@ -199,7 +202,7 @@ export class Modell
         this.regler[id] = wert;
         const { name, einheit, min, max } = REGLER[id];
         if (!melden || Math.abs(wert - this.gemeldet[id]) < (max - min) / 10) return;
-        this.melde({ eingriff: true, text: `${name}: ${this.gemeldet[id]} → ${wert} ${einheit}` });
+        this.melde({ eingriff: true, text: `${name}: ${this.gemeldet[id]} → ${T.groesse(wert, einheit)}` });
         this.gemeldet[id] = wert;
     }
 
@@ -207,7 +210,7 @@ export class Modell
     {
         const experiment = EXPERIMENTE.find((e) => e.id === id);
         this.zuruecksetzen();
-        this.melde({ eingriff: true, text: `Experiment „${experiment.name}“ gestartet.` });
+        this.melde({ eingriff: true, text: T.log.experiment(experiment.name) });
         for (const [regler, wert] of Object.entries(experiment.regler)) this.setzeRegler(regler, wert, true);
         for (const art of experiment.entfernen) this.entfernen(art);
     }

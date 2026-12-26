@@ -1,12 +1,14 @@
 import { ARTEN, VERBINDUNGEN } from './arten.js';
 import { Auftrag, AUFTRAEGE, auftraegeFuer, HILFEN, SPRITZEN } from './auftraege.js';
 import { befinden, FLUEGE, fuerStufe, hilfeZwischen, KINDERART, KINDERVERBINDUNG, STUFEN } from './kindertexte.js';
+import { T } from './sprache.js';
 import { gesicht, symbol } from './symbole.js';
 import { baueVorlesen } from './vorlesen.js';
 
 const $ = (id) => document.getElementById(id);
+const K = T.kinder;
 const SPEICHER = 'netzwerk-des-lebens';
-const WAERME = [[5, 'schnee', 'Kalt'], [18, 'blumen', 'Mild'], [36, 'sonne', 'Heiß']];
+const WAERME = [[5, 'schnee', K.kalt], [18, 'blumen', K.mild], [36, 'sonne', K.heiss]];
 const RUF_DAUER = 7000;
 // Für die Jüngsten genügen sechs Arten, zwischen denen fünf Paare zu finden sind.
 const WENIGE = ['hummel', 'blumen', 'blattlaus', 'marienkaefer', 'falter', 'fledermaus'];
@@ -47,21 +49,21 @@ export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuSta
 
     const knopf = (daten, bild, name, klasse = '') => `<button type="button" class="${klasse}" ${daten}>${symbol(bild)}<span>${name}</span></button>`;
 
-    $('spiele').innerHTML = knopf('data-kind="auftraege"', 'lupe', 'Forscher-Aufträge') + knopf('data-kind="paare"', 'paar', 'Wer braucht wen?') + (starteFahrt ? knopf('data-kind="tiere"', 'hummel', 'Als Tier erleben') : '') + knopf('data-kind="heft"', 'buch', 'Forscherheft');
+    $('spiele').innerHTML = knopf('data-kind="auftraege"', 'lupe', K.auftraege) + knopf('data-kind="paare"', 'paar', K.paare) + (starteFahrt ? knopf('data-kind="tiere"', 'hummel', K.tiere) : '') + knopf('data-kind="heft"', 'buch', K.heft);
     $('werkzeuge').innerHTML = `
-        ${knopf('data-kind="regen"', 'regen', 'Regen')}
-        <div class="waerme" role="group" aria-label="Wärme">${WAERME.map(([grad, bild, name]) => knopf(`data-grad="${grad}"`, bild, name)).join('')}</div>
-        ${knopf('data-kind="spritzen"', 'spritze', 'Spritzmittel')}
+        ${knopf('data-kind="regen"', 'regen', K.regen)}
+        <div class="waerme" role="group" aria-label="${K.waerme}">${WAERME.map(([grad, bild, name]) => knopf(`data-grad="${grad}"`, bild, name)).join('')}</div>
+        ${knopf('data-kind="spritzen"', 'spritze', K.spritzmittel)}
         <button type="button" data-kind="zeit"></button>
-        ${knopf('data-kind="neu"', 'neu', 'Neue Wiese')}`;
+        ${knopf('data-kind="neu"', 'neu', K.neueWiese)}`;
     $('stufen').innerHTML = Object.entries(STUFEN).map(([id, { name }], i) => knopf(`data-stufe="${id}"`, ['marienkaefer', 'hummel', 'fledermaus'][i], name)).join('');
 
     function zeigeEcke()
     {
         $('ecke').innerHTML = `
-            ${vorleser?.moeglich ? `<button type="button" data-kind="ton" aria-pressed="${liestVor()}">${symbol('ton')}<span>Vorlesen</span></button>` : ''}
+            ${vorleser?.moeglich ? `<button type="button" data-kind="ton" aria-pressed="${liestVor()}">${symbol('ton')}<span>${K.vorlesen}</span></button>` : ''}
             <button type="button" data-kind="alter">${STUFEN[stufe].name}</button>
-            <button type="button" data-kind="profi">Profi-Ansicht</button>`;
+            <button type="button" data-kind="profi">${K.profi}</button>`;
     }
 
     function zeigeTafel({ titel, bild, saetze = '', inhalt = '', lies = '', klasse = '' })
@@ -71,10 +73,10 @@ export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuSta
         $('tafel').hidden = false;
         $('tafel').className = klasse;
         $('tafel').innerHTML = `
-            <button type="button" class="zu" data-kind="zu" aria-label="Schließen">✕</button>
+            <button type="button" class="zu" data-kind="zu" aria-label="${K.schliessen}">✕</button>
             <div class="tafel-kopf">${bild ? symbol(bild) : ''}<h2 id="tafel-titel" tabindex="-1">${titel}</h2></div>
             <p class="sagt">${saetze}</p>${inhalt}
-            ${vorleser.moeglich ? knopf('data-kind="lies"', 'ton', 'Vorlesen', 'lies') : ''}`;
+            ${vorleser.moeglich ? knopf('data-kind="lies"', 'ton', K.vorlesen, 'lies') : ''}`;
         $('tafel').scrollTop = 0;
         $('tafel-titel').focus({ preventScroll: true });
         vorlesetext = `${titel}. ${saetze} ${lies}`;
@@ -137,8 +139,8 @@ export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuSta
             titel: name, bild: id, saetze: text(ich), lies: befinden(modell, id),
             inhalt: `
                 <p class="befinden">${gesicht()}<span></span></p>
-                ${freunde.length ? `<h3>Mich brauchen</h3><div class="chips">${freunde.map((f) => knopf(`data-art="${f}"`, f, KINDERART[f].name)).join('')}</div>` : ''}
-                ${knopf('data-kind="weg"', id, 'Was wäre ohne mich?', 'gross')}${knopf('data-kind="her"', 'zurueck', 'Zurückholen', 'gross gut')}`,
+                ${freunde.length ? `<h3>${K.michBrauchen}</h3><div class="chips">${freunde.map((f) => knopf(`data-art="${f}"`, f, KINDERART[f].name)).join('')}</div>` : ''}
+                ${knopf('data-kind="weg"', id, K.ohneMich, 'gross')}${knopf('data-kind="her"', 'zurueck', K.zurueckholen, 'gross gut')}`,
         });
         zeigeBefinden();
     }
@@ -156,8 +158,8 @@ export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuSta
     {
         beginne();
         zeigeTafel({
-            titel: 'Forscher-Aufträge', bild: 'lupe', saetze: 'Rate, was passiert. Schau zu. Dann hilf der Wiese!',
-            inhalt: `<div class="liste">${auftraegeFuer(stufe).map((a) => knopf(`data-auftrag="${a.id}"`, a.art, `${a.titel}${stand.sticker.includes(`auftrag:${a.id}`) ? ' <b class="geschafft">geschafft</b>' : ''}`)).join('')}</div>`,
+            titel: K.auftraege, bild: 'lupe', saetze: K.auftraegeText,
+            inhalt: `<div class="liste">${auftraegeFuer(stufe).map((a) => knopf(`data-auftrag="${a.id}"`, a.art, `${a.titel}${stand.sticker.includes(`auftrag:${a.id}`) ? ` <b class="geschafft">${K.erledigt}</b>` : ''}`)).join('')}</div>`,
             lies: auftraegeFuer(stufe).map((a) => a.titel).join('. '),
         });
     }
@@ -179,7 +181,7 @@ export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuSta
         paare = { erste: null, gefunden: 0 };
         const arten = stufe === 'klein' ? WENIGE : ARTEN.map(({ id }) => id);
         zeigeTafel({
-            titel: 'Wer braucht wen?', bild: 'paar', saetze: 'Tippe zwei an, die zusammengehören.',
+            titel: K.paare, bild: 'paar', saetze: K.paareText,
             inhalt: `<p class="punkte" role="img"></p><div class="paare">${arten.map((id) => knopf(`data-paar="${id}" aria-pressed="false"`, id, wer(id))).join('')}</div>`,
         });
         $('tafel').querySelector('.sagt').setAttribute('role', 'status');
@@ -191,7 +193,7 @@ export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuSta
         const { paare: ziel } = STUFEN[stufe];
         const punkte = $('tafel').querySelector('.punkte');
         punkte.innerHTML = Array.from({ length: ziel }, (_, i) => `<i class="${i < paare.gefunden ? 'voll' : ''}"></i>`).join('');
-        punkte.setAttribute('aria-label', `${paare.gefunden} von ${ziel} Paaren gefunden`);
+        punkte.setAttribute('aria-label', K.punkte(paare.gefunden, ziel));
     }
 
     function markiere(id)
@@ -207,14 +209,13 @@ export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuSta
         if (!erste || erste === id) return markiere(erste ? null : id);
         markiere(null);
         const hilfe = hilfeZwischen(erste, id);
-        const namen = `${wer(erste)} und ${wer(id)}`;
-        let satz = `${namen}: Hier leuchtet nichts. Probier ein anderes Paar!`;
-        if (hilfe.some((h) => ansicht.hervor.has(h))) satz = `${namen} leuchten schon. Suche ein neues Paar!`;
+        let satz = K.keinPaar(erste, id);
+        if (hilfe.some((h) => ansicht.hervor.has(h))) satz = K.schonPaar(erste, id);
         else if (hilfe.length)
         {
             hilfe.forEach((h) => ansicht.hervor.add(h));
             paare.gefunden++;
-            satz = `Ja! ${hilfe.map((h) => KINDERVERBINDUNG[h].hilft).join(' ')}`;
+            satz = `${K.ja} ${hilfe.map((h) => KINDERVERBINDUNG[h].hilft).join(' ')}`;
             zeigePunkte();
         }
         setzeText($('tafel').querySelector('.sagt'), satz);
@@ -223,8 +224,8 @@ export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuSta
         {
             vergib('paare');
             zeigeTafel({
-                titel: 'Geschafft!', bild: 'paar', saetze: `${satz} Schau, wie alles zusammenhängt!`,
-                inhalt: `<div class="sticker neu">${symbol('paar')}</div>${knopf('data-kind="paare"', 'neu', 'Noch einmal', 'gross gut')}`,
+                titel: K.geschafft, bild: 'paar', saetze: `${satz} ${K.zusammenhang}`,
+                inhalt: `<div class="sticker neu">${symbol('paar')}</div>${knopf('data-kind="paare"', 'neu', K.nochEinmal, 'gross gut')}`,
             });
         }
         else if (liestVor()) vorleser.sprich(satz);
@@ -233,17 +234,17 @@ export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuSta
     // Warum ein Tier gerade nicht zu erleben ist
     function hindernis(id)
     {
-        if (id === 'eichhoernchen') return fahrtMoeglich() ? '' : 'Ohne Eichen kein Eichhörnchen';
-        if (modell.bestand[id] === 0) return `Hier gibt es keine ${wer(id)} mehr`;
-        return modell.regen > 0.1 ? 'Fliegt nicht bei Regen' : '';
+        if (id === 'eichhoernchen') return fahrtMoeglich() ? '' : T.profi.ohneEichen;
+        if (modell.bestand[id] === 0) return K.keineMehr(id).slice(0, -1);
+        return modell.regen > 0.1 ? K.fliegtNicht : '';
     }
 
     function zeigeTiere()
     {
         beginne();
         zeigeTafel({
-            titel: 'Als Tier erleben', bild: 'hummel', saetze: 'Welches Tier möchtest du sein?',
-            inhalt: `<div class="liste">${Object.entries(FLUEGE).map(([id, { name }]) => `<button type="button" data-tier="${id}">${symbol(id)}<span>${name}<small></small></span></button>`).join('')}</div>${knopf('data-kind="trocken" hidden', 'sonne', 'Regen anhalten', 'gross gut')}`,
+            titel: K.tiere, bild: 'hummel', saetze: K.welchesTier,
+            inhalt: `<div class="liste">${Object.entries(FLUEGE).map(([id, { name }]) => `<button type="button" data-tier="${id}">${symbol(id)}<span>${name}<small></small></span></button>`).join('')}</div>${knopf('data-kind="trocken" hidden', 'sonne', K.regenAnhalten, 'gross gut')}`,
         });
         zeigeHindernisse();
     }
@@ -280,9 +281,9 @@ export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuSta
             raeumeAuf();
             if (fertig) vergib(`tier:${id}`);
             zeigeTafel({
-                titel: fertig ? 'Geschafft!' : 'Hungrig geblieben', bild: id,
-                saetze: fertig ? text(flug.lernen) : `Hier fehlen ${wer(flug.ziel)}. Hol sie zurück und flieg noch einmal!`,
-                inhalt: `${fertig ? `<div class="sticker neu">${symbol(id)}</div>` : ''}${knopf('data-kind="tiere"', 'hummel', 'Noch ein Tier', 'gross gut')}`,
+                titel: fertig ? K.geschafft : K.hungrig, bild: id,
+                saetze: fertig ? text(flug.lernen) : K.fehlen(flug.ziel),
+                inhalt: `${fertig ? `<div class="sticker neu">${symbol(id)}</div>` : ''}${knopf('data-kind="tiere"', 'hummel', K.nochEinTier, 'gross gut')}`,
             });
         });
     }
@@ -292,16 +293,16 @@ export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuSta
         beginne();
         const alle = [
             ...AUFTRAEGE.filter((a) => a.stufen.includes(stufe) || stand.sticker.includes(`auftrag:${a.id}`)).map((a) => [`auftrag:${a.id}`, a.art, a.titel]),
-            ['paare', 'paar', 'Wer braucht wen?'],
+            ['paare', 'paar', K.paare],
             ...Object.entries(FLUEGE).map(([id, { name }]) => [`tier:${id}`, id, name]),
         ];
         const hat = alle.filter(([id]) => stand.sticker.includes(id)).length;
         zeigeTafel({
-            titel: 'Mein Forscherheft', bild: 'buch', saetze: hat === alle.length ? 'Du hast alle Sticker gesammelt!' : hat ? `Du hast ${hat} von ${alle.length} Stickern.` : 'Hier kommen deine Sticker hinein.',
+            titel: K.meinHeft, bild: 'buch', saetze: hat === alle.length ? K.heftVoll : hat ? K.heftStand(hat, alle.length) : K.heftLeer,
             inhalt: `<ul class="heft">${alle.map(([id, bild, name]) => {
                 const da = stand.sticker.includes(id);
-                return `<li><div class="sticker ${da ? '' : 'fehlt'}">${symbol(bild)}</div>${name}<span class="unsichtbar">${da ? ', gesammelt' : ', fehlt noch'}</span></li>`;
-            }).join('')}</ul>${hat ? '<button type="button" class="leise" data-kind="leeren">Heft leeren</button>' : ''}`,
+                return `<li><div class="sticker ${da ? '' : 'fehlt'}">${symbol(bild)}</div>${name}<span class="unsichtbar">, ${da ? K.gesammelt : K.fehltNoch}</span></li>`;
+            }).join('')}</ul>${hat ? `<button type="button" class="leise" data-kind="leeren">${K.leeren}</button>` : ''}`,
         });
     }
 
@@ -311,7 +312,7 @@ export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuSta
         if (!k.dataset.sicher)
         {
             k.dataset.sicher = 'ja';
-            k.textContent = 'Wirklich alle Sticker abmachen?';
+            k.textContent = K.leerenSicher;
             return;
         }
         stand.sticker = [];
@@ -320,7 +321,6 @@ export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuSta
     }
 
     const wer = (id) => KINDERART[id].name;
-    const nochmal = 'Fast! ';
     function zeigePhase()
     {
         const { vorlage: v, phase, antwort, antworten, hilfen, richtig, tempo } = auftrag;
@@ -330,22 +330,22 @@ export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuSta
         ansicht.hervor = new Set(phase === 'aufloesung' && v.verbindung ? [v.verbindung] : []);
         const weiter = (name) => knopf('data-kind="weiter"', 'weiter', name, 'gross gut');
         const tafel = { titel: v.titel, bild: v.art, klasse: `phase-${phase}` };
-        if (phase === 'raten') Object.assign(tafel, { saetze: text(v.frage), inhalt: `<div class="wahl">${antworten.map((a) => knopf(`data-art="${a}"`, a, wer(a))).join('')}</div>`, lies: antworten.map(wer).join(' oder ') });
-        if (phase === 'zuschauen') Object.assign(tafel, { titel: 'Schau genau hin!', saetze: v.zuschauen ? text(v.zuschauen) : `Du hast geraten: ${wer(antwort)}. Mal sehen!` });
-        if (phase === 'aufloesung') Object.assign(tafel, { titel: richtig ? 'Richtig geraten!' : `${nochmal}Es sind die ${wer(v.antworten[0])}.`, bild: v.antworten[0], saetze: text(v.loesung), inhalt: weiter(v.danach ? 'Weiter zuschauen' : 'Jetzt helfen') });
-        if (phase === 'folgen') Object.assign(tafel, { titel: 'Was passiert danach?', saetze: 'Schau zu, wen es als Nächstes trifft.' });
-        if (phase === 'folge') Object.assign(tafel, { titel: 'Eine Kettenreaktion', saetze: text(v.folge), inhalt: weiter('Jetzt helfen') });
+        if (phase === 'raten') Object.assign(tafel, { saetze: text(v.frage), inhalt: `<div class="wahl">${antworten.map((a) => knopf(`data-art="${a}"`, a, wer(a))).join('')}</div>`, lies: antworten.map(wer).join(` ${K.oder} `) });
+        if (phase === 'zuschauen') Object.assign(tafel, { titel: K.hinschauen, saetze: v.zuschauen ? text(v.zuschauen) : K.geraten(antwort) });
+        if (phase === 'aufloesung') Object.assign(tafel, { titel: richtig ? K.richtig : K.fast(v.antworten[0]), bild: v.antworten[0], saetze: text(v.loesung), inhalt: weiter(v.danach ? K.weiterZuschauen : K.jetztHelfen) });
+        if (phase === 'folgen') Object.assign(tafel, { titel: K.danach, saetze: K.danachText });
+        if (phase === 'folge') Object.assign(tafel, { titel: K.kette, saetze: text(v.folge), inhalt: weiter(K.jetztHelfen) });
         if (phase === 'retten')
         {
             const name = (h) => HILFEN[h].name ?? auftrag.zurueck;
-            const saetze = auftrag.tipp ? `Das hilft hier noch nicht. ${v.tipp}` : auftrag.offen.length < v.rettung.length ? 'Gut! Aber da fehlt noch etwas.' : v.antworten ? 'Was hilft der Wiese?' : text(v.frage);
-            Object.assign(tafel, { titel: 'Kannst du helfen?', saetze, inhalt: `<div class="wahl">${hilfen.map((h) => knopf(`data-hilfe="${h}"`, HILFEN[h].symbol, name(h))).join('')}</div>`, lies: hilfen.map(name).join(' oder ') });
+            const saetze = auftrag.tipp ? `${K.hilftNicht} ${v.tipp}` : auftrag.offen.length < v.rettung.length ? K.fehltEtwas : v.antworten ? K.wasHilft : text(v.frage);
+            Object.assign(tafel, { titel: K.helfen, saetze, inhalt: `<div class="wahl">${hilfen.map((h) => knopf(`data-hilfe="${h}"`, HILFEN[h].symbol, name(h))).join('')}</div>`, lies: hilfen.map(name).join(` ${K.oder} `) });
         }
-        if (phase === 'erholen') Object.assign(tafel, { titel: 'Gute Idee!', saetze: 'Schau zu, wie sich alle erholen.' });
+        if (phase === 'erholen') Object.assign(tafel, { titel: K.guteIdee, saetze: K.erholen });
         if (phase === 'geschafft')
         {
             vergib(`auftrag:${v.id}`);
-            Object.assign(tafel, { titel: 'Geschafft!', saetze: text(v.geschafft), inhalt: `<div class="sticker neu">${symbol(v.art)}</div>${knopf('data-kind="auftraege"', 'lupe', 'Noch ein Auftrag', 'gross gut')}` });
+            Object.assign(tafel, { titel: K.geschafft, saetze: text(v.geschafft), inhalt: `<div class="sticker neu">${symbol(v.art)}</div>${knopf('data-kind="auftraege"', 'lupe', K.nochEinAuftrag, 'gross gut')}` });
         }
         zeigeTafel(tafel);
     }
@@ -380,12 +380,11 @@ export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuSta
         if (zeit.dataset.haelt !== haelt)
         {
             zeit.dataset.haelt = haelt;
-            zeit.innerHTML = `${symbol(ansicht.pausiert ? 'weiter' : 'pause')}<span>${ansicht.pausiert ? 'Weiter' : 'Anhalten'}</span>`;
+            zeit.innerHTML = `${symbol(ansicht.pausiert ? 'weiter' : 'pause')}<span>${ansicht.pausiert ? K.weiter : K.anhalten}</span>`;
         }
         for (const { id } of ARTEN)
         {
-            const wort = { stabil: 'geht es gut', geschwaecht: 'geht es nicht so gut', gekippt: 'geht es schlecht', verschwunden: 'gibt es hier nicht mehr' }[zustand[id]];
-            const name = `${KINDERART[id].name}: ${wort}`;
+            const name = `${KINDERART[id].name}: ${K.lage[zustand[id]]}`;
             if (marken[id].getAttribute('aria-label') !== name) marken[id].setAttribute('aria-label', name);
         }
         if (karte) zeigeBefinden();

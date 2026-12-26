@@ -1,59 +1,60 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Ein vereinfachtes Lernmodell: wie Lebewesen einer Wiese voneinander abhängen.">
-    <title>Netzwerk des Lebens</title>
+    <meta name="description" content="A simplified learning model: how living things in a meadow depend on each other.">
+    <title>Web of Life</title>
     <link rel="icon" href="data:,">
 </head>
 <body>
-    <canvas id="szene" aria-label="3D-Ansicht der Wiese. Alle Arten sind auch über die Artenliste erreichbar."></canvas>
+    <canvas id="szene" data-t-label="szene"></canvas>
     <div id="marken" aria-hidden="true"></div>
 
     <header>
-        <h1>Netzwerk des Lebens</h1>
-        <button id="modell-hinweis" type="button">Vereinfachtes Lernmodell<span class="nur-profi"> – keine Vorhersage</span><span class="nur-kinder">: Echte Natur ist viel größer</span></button>
-        <button id="zur-kinderansicht" class="nur-profi" type="button" data-kind="kinderansicht">Kinderansicht</button>
+        <h1></h1>
+        <button id="modell-hinweis" type="button"><span data-t="lernmodell"></span><span class="nur-profi" data-t="lernmodellProfi"></span><span class="nur-kinder" data-t="lernmodellKinder"></span></button>
+        <button id="zur-kinderansicht" class="nur-profi" type="button" data-kind="kinderansicht" data-t="kinderansicht"></button>
+        <select class="sprachwahl" data-t-label="sprachwahl" autocomplete="off"></select>
     </header>
 
     <div id="kinder" class="nur-kinder">
         <div id="ecke"></div>
-        <nav id="spiele" aria-label="Spiele"></nav>
-        <div id="werkzeuge" role="group" aria-label="Wetter und Zeit"></div>
+        <nav id="spiele" data-t-label="spiele"></nav>
+        <div id="werkzeuge" role="group" data-t-label="wetterUndZeit"></div>
         <p id="ruf" role="status"></p>
         <section id="tafel" aria-labelledby="tafel-titel" hidden></section>
     </div>
 
     <aside id="links">
         <details id="arten" class="blatt" open>
-            <summary>Arten</summary>
+            <summary data-t="arten"></summary>
             <ul id="artenliste"></ul>
-            <label class="schalter"><input id="alle-linien" type="checkbox"> Ganzes Netz zeigen</label>
-            <p class="legende"><span class="linie foerdert"></span> fördert <span class="linie bremst"></span> bremst</p>
+            <label class="schalter"><input id="alle-linien" type="checkbox"> <span data-t="ganzesNetz"></span></label>
+            <p class="legende"><span class="linie foerdert"></span> <span data-t="foerdert"></span> <span class="linie bremst"></span> <span data-t="bremst"></span></p>
         </details>
         <details id="ereignisse" class="blatt" open>
-            <summary>Ereignisse</summary>
+            <summary data-t="ereignisse"></summary>
             <ol id="log" aria-live="polite" aria-relevant="additions"></ol>
         </details>
     </aside>
 
-    <section id="karte" class="blatt" aria-label="Info zur Art" hidden></section>
+    <section id="karte" class="blatt" data-t-label="info" hidden></section>
 
     <details id="pult" class="blatt" open>
-        <summary>Steuerung</summary>
+        <summary data-t="steuerung"></summary>
         <div class="pult-inhalt">
             <fieldset id="zeit">
-                <legend>Zeit <output id="woche"></output></legend>
+                <legend><span data-t="zeit"></span> <output id="woche"></output></legend>
                 <div class="gruppe" id="tempo"></div>
-                <button id="zuruecksetzen" type="button">Zurücksetzen</button>
-                <button id="eichhoernchen" type="button">Als Eichhörnchen erleben</button>
+                <button id="zuruecksetzen" type="button" data-t="zuruecksetzen"></button>
+                <button id="eichhoernchen" type="button"></button>
             </fieldset>
             <fieldset id="umwelt">
-                <legend>Umwelt</legend>
-                <div id="regen" role="group" aria-label="Regen"><span id="boden"></span></div>
+                <legend data-t="umwelt"></legend>
+                <div id="regen" role="group" data-t-label="regen"><span id="boden"></span></div>
             </fieldset>
-            <fieldset id="experimente"><legend>Experimente</legend></fieldset>
+            <fieldset id="experimente"><legend data-t="experimente"></legend></fieldset>
         </div>
     </details>
 
@@ -62,29 +63,21 @@
         <div class="lid unten"></div>
         <p id="flug-text" role="status"></p>
         <div id="flug-ziele"></div>
-        <button id="fahrt-beenden" type="button">Beenden <kbd>Esc</kbd></button>
+        <button id="fahrt-beenden" type="button"><span data-t="beenden"></span> <kbd>Esc</kbd></button>
     </div>
 
     <dialog id="alter" aria-labelledby="alter-titel">
-        <h2 id="alter-titel">Wie alt bist du?</h2>
+        <select class="sprachwahl" data-t-label="sprachwahl" autocomplete="off"></select>
+        <h2 id="alter-titel" data-t="alter"></h2>
         <div id="stufen"></div>
-        <button type="button" class="leise" data-kind="profi">Ich möchte die Profi-Ansicht mit allen Zahlen</button>
+        <button type="button" class="leise" data-kind="profi" data-t="profiWahl"></button>
     </dialog>
 
     <dialog id="hinweis" aria-labelledby="hinweis-titel">
-        <h2 id="hinweis-titel">Ein Modell, nicht die Natur</h2>
-        <p>Diese Wiese ist ein vereinfachtes Lernmodell. Sie zeigt, <strong>wie</strong> Arten zusammenhängen. Sie sagt nicht voraus, was auf einer echten Wiese passiert.</p>
-        <ul>
-            <li>Zehn „Arten“ stehen für Tausende. Manche, wie Wiesenblumen oder Pilze, sind in Wirklichkeit ganze Artengruppen.</li>
-            <li>Die Prozentwerte und die Stärke der Verbindungen sind für das Lernen gewählt und nicht gemessen.</li>
-            <li>Alle nicht gezeigten Lebewesen stecken in einer festen Grundversorgung.</li>
-            <li>Es gibt keine Jahreszeiten: 5 °C bedeutet einen dauerhaft kalten Sommer. Im echten Winter ruhen viele Arten, statt zu verschwinden. Tag- und nachtaktive Arten sind gleichzeitig zu sehen.</li>
-            <li>Gras ist keine eigene Art. Es zeigt nur, wie es Blumen und Bodenleben geht und ob es zu kalt oder zu trocken ist. Echte Gräser bestäubt der Wind, sie brauchen dafür keine Insekten.</li>
-            <li>Regenschauer kommen von selbst: je feuchter, desto länger, unter 20 % gar nicht. Zwischen den Schauern welken Gras und Blumen nur sichtbar. Bleibt der Regen länger aus, sinken auch die Bestände, bis alle Arten verschwinden. In Wirklichkeit geht das viel langsamer, und viele Tiere wandern vorher ab. Eichhörnchen und Habicht gehören zur Kamerafahrt und beeinflussen das Modell nicht.</li>
-            <li>Bei kräftigem Regen suchen Hummeln, Falter, Meisen und Fledermäuse Schutz und fliegen danach weiter. Das ist nur zu sehen: Die Bestände sinken durch Dauerregen im Modell nicht.</li>
-            <li>Tiere und Pflanzen sind nicht im richtigen Größenverhältnis dargestellt.</li>
-        </ul>
-        <form method="dialog"><button autofocus>Verstanden</button></form>
+        <h2 id="hinweis-titel" data-t="hinweisTitel"></h2>
+        <p data-t="hinweisText"></p>
+        <ul data-t="hinweisPunkte"></ul>
+        <form method="dialog"><button autofocus data-t="verstanden"></button></form>
     </dialog>
     <script type="module" src="/src/main.js"></script>
 </body>
