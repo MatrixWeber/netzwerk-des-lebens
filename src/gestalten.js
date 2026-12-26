@@ -203,23 +203,23 @@ function eiche()
 {
     const r = zufall(41);
     const rinde = (x, y, z) => new THREE.Color('#5d4938').multiplyScalar(0.72 + 0.4 * Math.abs(Math.sin(Math.atan2(y, x) * 7 + z * 1.5)));
-    const stamm = leib([[-0.15, 0.85, 0.85, 0], [0.25, 0.5, 0.52, 0], [1.2, 0.37, 0.36, 0.04], [2.6, 0.31, 0.3, -0.05], [3.8, 0.16, 0.16, 0.05], [4.6, 0.06, 0.06, 0]], { seg: 18, fein: 16 });
+    const stamm = leib([[-0.15, 0.95, 0.95, 0], [0.25, 0.57, 0.58, 0], [1.2, 0.45, 0.44, 0.03], [3.6, 0.4, 0.4, 0], [5.4, 0.3, 0.3, -0.04], [7.4, 0.17, 0.17, 0.05], [9, 0.05, 0.05, 0]], { seg: 24, fein: 26 });
     const teile = [teil(stamm, rinde, { dreh: [-Math.PI / 2, 0, 0], rau: 0.95 })];
-    const mitte = new THREE.Vector3(0, 4.5, 0);
+    const mitte = new THREE.Vector3(0, 8, 0);
     const karten = { p: [], n: [], u: [], farbe: [] };
     const normale = new THREE.Vector3();
     const punkt = new THREE.Vector3();
     const ecke = new THREE.Vector3();
     const drehung = new THREE.Quaternion();
     const gruen = new THREE.Color();
-    for (let b = 0; b < 19; b++)
+    for (let b = 0; b < 30; b++)
     {
         // Sonnenblumenmuster verteilt die Astbüschel gleichmäßig über die Krone.
-        const h = 1 - (b + 0.5) / 19 * 1.45;
+        const h = 1 - (b + 0.5) / 30 * 1.6;
         const a = b * 2.4;
         const w = Math.sqrt(1 - h * h);
-        const ort = new THREE.Vector3(Math.cos(a) * w * 2.15, 4.5 + h * 1.55 + r() * 0.3, Math.sin(a) * w * 2.15);
-        const start = [0, 1.9 + r() * 1.4, 0];
+        const ort = new THREE.Vector3(Math.cos(a) * w * 2.7, 8 + h * 2.5 + r() * 0.3, Math.sin(a) * w * 2.7);
+        const start = [0, 4.7 + r() * 1.7, 0];
         const knie = [ort.x * 0.45, start[1] + (ort.y - start[1]) * 0.4, ort.z * 0.45];
         if (b % 2) teile.push(teil(strich(start, knie, 0.13, 0.08), '#5a4636', { rau: 0.95 }), teil(strich(knie, ort.toArray(), 0.08, 0.025), '#5a4636', { rau: 0.95 }));
         const radius = 0.95 + r() * 0.35;
@@ -230,7 +230,7 @@ function eiche()
             punkt.copy(ort).addScaledVector(normale, radius * tief);
             drehung.setFromEuler(new THREE.Euler(r() * 6.3, r() * 6.3, r() * 6.3));
             const g = 0.36 + r() * 0.22;
-            const licht = 0.5 + 0.3 * tief + 0.16 * (punkt.y - 4.5) + 0.12 * normale.y;
+            const licht = 0.5 + 0.3 * tief + 0.1 * (punkt.y - 8) + 0.12 * normale.y;
             gruen.setHSL(0.225 + r() * 0.035, 0.52, 0.31).multiplyScalar(Math.max(0.3, licht));
             normale.multiplyScalar(0.7).add(ecke.copy(punkt).sub(mitte).normalize()).normalize();
             for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]])
@@ -405,9 +405,61 @@ function fledermaus()
     ];
 }
 
+// Vorderpfote des Eichhörnchens, Finger nach +z
+function pfote()
+{
+    const arm = teil(leib([[-0.34, 0.06, 0.06, -0.03], [-0.12, 0.042, 0.042, 0], [0, 0.03, 0.026, 0], [0.05, 0.036, 0.022, 0], [0.085, 0.012, 0.01, -0.004]], { seg: 14, fein: 18 }), (x, y, z) => (z > 0.02 ? '#5f3d28' : y < -0.02 ? '#cdbba2' : '#80512f'), { rau: 1 });
+    return [
+        arm,
+        pelz(arm, 2600, 0.02, zufall(9)),
+        ...[-0.03, -0.011, 0.01, 0.029].flatMap((x, i) => {
+            const l = [0.055, 0.075, 0.072, 0.05][i];
+            const [a, b, c] = [[x, 0, 0.06], [x * 1.45, 0.012, 0.06 + l * 0.6], [x * 1.6, -0.016, 0.06 + l]];
+            return [
+                teil(strich(a, b, 0.0115, 0.0095, 7), '#573826', { rau: 0.95 }),
+                teil(kugel(0.0098, 8), '#573826', { pos: b, rau: 0.95 }),
+                teil(strich(b, c, 0.0095, 0.007, 7), '#4b3022', { rau: 0.95 }),
+                teil(strich(c, [c[0], c[1] - 0.02, c[2] + 0.018], 0.006, 0.001, 6), '#1d1512', { rau: 0.3 }),
+            ];
+        }),
+    ];
+}
+
+function haselnuss()
+{
+    const profil = [[0.001, -0.075], [0.04, -0.07], [0.068, -0.03], [0.072, 0.015], [0.05, 0.06], [0.016, 0.085], [0.001, 0.092]].map((p) => new THREE.Vector2(...p));
+    return [teil(new THREE.LatheGeometry(new THREE.SplineCurve(profil).getPoints(18), 24), (x, y, z) => (y < -0.045 ? '#b8a183' : Math.sin(Math.atan2(z, x) * 11) > 0.75 ? '#54351f' : '#79502f'), { rau: 0.42 })];
+}
+
+function habicht()
+{
+    const brust = (x, y, z) => {
+        if (z > 0.38) return y > 0.1 ? '#3b4148' : '#e9e2d2';
+        if (y > 0.05) return '#565e66';
+        return Math.sin(z * 62) > 0.15 ? '#ece6d8' : '#7a7468';
+    };
+    const schwinge = (x, z) => (Math.sin((z - x * 0.25) * 48) > 0.35 ? '#5f625f' : x > 0.95 ? '#9b978a' : '#cfc8b6');
+    return [
+        teil(leib([[-0.62, 0.04, 0.03, 0.04], [-0.4, 0.13, 0.12, 0.02], [-0.05, 0.21, 0.2, 0], [0.18, 0.2, 0.2, 0.02], [0.38, 0.13, 0.14, 0.07], [0.52, 0.13, 0.13, 0.1], [0.64, 0.06, 0.06, 0.08], [0.67, 0.02, 0.02, 0.07]], { seg: 24, fein: 34 }), brust, { rau: 0.9 }),
+        teil(new THREE.ConeGeometry(0.045, 0.15, 8), '#23211f', { pos: [0, 0.06, 0.7], dreh: [Math.PI / 2 + 0.35, 0, 0], rau: 0.3 }),
+        ...beide((s) => [
+            teil(kugel(0.03, 8), '#f08a12', { pos: [s * 0.095, 0.13, 0.57], rau: 0.1 }),
+            teil(kugel(0.017, 8), '#080604', { pos: [s * 0.112, 0.133, 0.585], rau: 0.1 }),
+            teil(strich([s * 0.08, -0.14, 0.02], [s * 0.1, -0.34, 0.16], 0.03, 0.022), '#d9a520'),
+            ...[-0.05, 0, 0.05].map((x) => teil(strich([s * 0.1, -0.34, 0.16], [s * 0.1 + x, -0.43, 0.27], 0.018, 0.003), '#2a2116')),
+        ]),
+        ...[-0.24, -0.08, 0.08, 0.24].map((a) => teil(blatt(0.85, 0.085, { hoch: 0.01, spitz: 1.4 }), (x) => (Math.sin(x * 23) > 0.2 ? '#6b6a63' : '#b9b3a4'), { pos: [0, 0.04, -0.42], dreh: [0, Math.PI / 2 + a, 0] })),
+        ...fluegelpaar(Array.from({ length: 31 }, (_, i) => {
+            const t = i / 30;
+            const finger = t > 0.6 ? (i % 3) * 0.075 * t : 0;
+            return [0.12 + t * 1.35, 0.26 + Math.sin(t * Math.PI) * 0.12 - t * t * 0.22, -0.3 - Math.sin(t * 2.4) * 0.12 + t * t * 0.12 + finger];
+        }), schwinge, { y: 0.08, woelb: 0.06, nx: 60, nz: 14, eckig: true, rau: 0.85 }),
+    ];
+}
+
 export function gestalt(id)
 {
-    const bauen = { blumen: blume, eiche, hummel, falter, blattlaus, marienkaefer, regenwurm, pilze: pilz, kohlmeise, fledermaus };
+    const bauen = { blumen: blume, eiche, hummel, falter, blattlaus, marienkaefer, regenwurm, pilze: pilz, kohlmeise, fledermaus, pfote, haselnuss, habicht };
     return mergeVertices(mergeGeometries(bauen[id]()));
 }
 

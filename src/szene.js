@@ -5,9 +5,11 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ARTEN, VERBINDUNGEN } from './arten.js';
-import { baueFahrt, DAUER } from './fahrt.js';
+import { baueBegleiter } from './eichhoernchen.js';
+import { baueFahrt, BAU, DAUER, zurWiese } from './fahrt.js';
 import { kargheit } from './modell.js';
 import { gestalt, laubTextur, zufall } from './gestalten.js';
+import { baueRegen, regenstaerke } from './regen.js';
 
 const RADIUS = 26;
 const TIEFE = 5;
@@ -22,15 +24,15 @@ const SONNE = new THREE.Vector3(-0.76, 0.46, -0.3).normalize();
 // anzahl: sichtbare Exemplare bei 100 %. ort: Mittelpunkt für Marke und Verbindungen.
 const DARSTELLUNG = {
     blumen: { anzahl: 460, ort: [2, 2.4, 13], art: 'pflanze', groesse: 1, klick: 16 },
-    eiche: { anzahl: 26, ort: [-3, 9.4, -17], art: 'pflanze', groesse: 1.15, klick: 0 },
+    eiche: { anzahl: 26, ort: [-3, 14, -17], art: 'pflanze', groesse: 1.15, klick: 0 },
     hummel: { anzahl: 44, ort: [-5, 4.4, 5], art: 'flug', groesse: 1.15, weite: 14, hoehe: 1.1, tempo: 0.3, schlag: 70, ausschlag: 0.75, klick: 24 },
     falter: { anzahl: 40, ort: [17, 6, 8], art: 'flug', groesse: 1.05, weite: 12, hoehe: 2.2, tempo: 0.4, kreis: 3, schlag: 15, ausschlag: 0.95, klick: 24 },
     blattlaus: { anzahl: 110, ort: [-13, 2.4, 11], art: 'pflanze', groesse: 1.1, klick: 18 },
     marienkaefer: { anzahl: 46, ort: [-17, 3.2, 1], art: 'krabbel', groesse: 1, klick: 24 },
     regenwurm: { anzahl: 54, ort: [8, -1.8, 25.2], art: 'boden', groesse: 1.15, klick: 26 },
     pilze: { anzahl: 90, ort: [12, 2.4, -7], art: 'pflanze', groesse: 1.25, klick: 22 },
-    kohlmeise: { anzahl: 12, ort: [-13, 9, -8], art: 'flug', groesse: 1.25, weite: 9, hoehe: 8, tempo: 0.42, kreis: 8, schlag: 17, ausschlag: 0.8, klick: 30 },
-    fledermaus: { anzahl: 12, ort: [10, 11.5, -10], art: 'flug', groesse: 1.35, weite: 9, hoehe: 9.5, tempo: 0.5, kreis: 7, schlag: 12, ausschlag: 0.75, klick: 30 },
+    kohlmeise: { anzahl: 12, ort: [-13, 11.5, -8], art: 'flug', groesse: 1.25, weite: 9, hoehe: 9.5, tempo: 0.42, kreis: 8, schlag: 17, ausschlag: 0.8, klick: 30 },
+    fledermaus: { anzahl: 12, ort: [10, 15, -10], art: 'flug', groesse: 1.35, weite: 9, hoehe: 12, tempo: 0.5, kreis: 7, schlag: 12, ausschlag: 0.75, klick: 30 },
 };
 // Farben je Blütenform: Margerite, Mohn, Flockenblume
 const BLUETEN = [['#ffffff', '#fffaf0', '#f9dfe6'], ['#e2331c', '#d8281a', '#f0532a'], ['#8d63d6', '#a75fc9', '#5f7be0']];
@@ -109,7 +111,7 @@ function baueInsel()
 {
     const gruppe = new THREE.Group();
     const r = zufall(3);
-    const uniforms = { uZeit: { value: 0 }, uSonne: { value: SONNE }, uKarg: { value: 0 } };
+    const uniforms = { uZeit: { value: 0 }, uSonne: { value: SONNE }, uKarg: { value: 0 }, uNuss: { value: new THREE.Vector2(999, 999) } };
     const segmente = 180;
     const flaeche = new THREE.RingGeometry(0.001, RADIUS, segmente, 60).rotateX(-Math.PI / 2);
     const p = flaeche.attributes.position;
@@ -182,7 +184,7 @@ function baueInsel()
     const material = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.7, envMapIntensity: 0.7 });
     material.onBeforeCompile = (s) => {
         Object.assign(s.uniforms, uniforms);
-        s.vertexShader = `uniform float uKarg;\nvarying float vHoch;\nvarying float vDuerr;\n${WIND}\n${s.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
+        s.vertexShader = `uniform float uKarg;\nuniform vec2 uNuss;\nvarying float vHoch;\nvarying float vDuerr;\n${WIND}\n${s.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
             vHoch = position.y / 0.62;
             // Halme vergilben fleckenweise nacheinander, ein Teil verschwindet ganz.
             float los = fract(sin(float(gl_InstanceID) * 12.9898) * 43758.5453);
@@ -191,6 +193,8 @@ function baueInsel()
             float schwelle = los * 0.5 + fleck * 0.5;
             vDuerr = smoothstep(schwelle, schwelle + 0.25, uKarg * 1.25);
             transformed *= 1.0 - vDuerr * (fract(los * 57.0) < 0.3 ? 1.0 : 0.12);
+            // Um die Haselnuss herum ist das Gras niedergedrückt.
+            transformed *= mix(0.12, 1.0, smoothstep(0.25, 0.75, distance(stelle, uNuss)));
             transformed.x *= mix(0.4, 1.0, smoothstep(0.5, 6.0, distance(cameraPosition.xz, stelle)));
             transformed += lokalerWind(instanceMatrix) * vHoch * vHoch * 0.3;`);
         s.fragmentShader = `varying float vHoch;\nvarying float vDuerr;\n${GEGENLICHT}\n${s.fragmentShader}`
@@ -242,7 +246,7 @@ function artMaterial(id, d, laub)
             transformed.xy = mix(transformed.xy, vec2(sign(position.x) * cos(winkel) * spanne, position.y + sin(winkel) * spanne), merkmal.x);
             transformed.y -= (1.0 - merkmal.x) * sin(uZeit * ${d.schlag?.toFixed(1)} + ${nr} * 1.7) * gleiten * ${id === 'hummel' ? '0.0' : '0.05'};`,
         pflanze: id === 'pilze' ? '' : id === 'eiche' ? `
-            float h = max(0.0, position.y - 1.0) / 5.0;
+            float h = max(0.0, position.y - 1.0) / 8.5;
             transformed += lokalerWind(instanceMatrix) * h * h * 0.22;
             transformed += merkmal.y * 0.035 * sin(uZeit * vec3(2.3, 2.9, 2.6) + position.zxy * 4.0 + instanceMatrix[3].x);` : `
             transformed += lokalerWind(instanceMatrix) * position.y * position.y * 0.2;`,
@@ -258,7 +262,8 @@ function artMaterial(id, d, laub)
         vOrt = position;
         ${bewegung}
         ${id === 'blumen' ? 'if (abs(variante - exemplar.w) > 0.5) transformed = vec3(0.0);' : ''}`;
-    const luecken = `if (vMerkmal.y > 0.5 && (texture2D(uLaub, vBlatt).a < 0.4 || (uKahl > 0.0 && rauschen(vOrt * 2.6) < uKahl * 0.75))) discard;\n#include <alphatest_fragment>`;
+    const hoehle = id === 'eiche' ? `if (vMerkmal.y < 0.5 && vOrt.x > 0.0 && length(vec2((vOrt.y - ${BAU.hoehe.toFixed(2)}) / 0.36, vOrt.z / 0.23)) < 1.0) discard;\n` : '';
+    const luecken = `${hoehle}if (vMerkmal.y > 0.5 && (texture2D(uLaub, vBlatt).a < 0.4 || (uKahl > 0.0 && rauschen(vOrt * 2.6) < uKahl * 0.75))) discard;\n#include <alphatest_fragment>`;
     material.onBeforeCompile = (s) => {
         Object.assign(s.uniforms, uniforms);
         s.vertexShader = (kopf + s.vertexShader)
@@ -272,7 +277,13 @@ function artMaterial(id, d, laub)
                     float platten = abs(rauschen(q) - 0.5) * 1.5 + abs(rauschen(q * vec3(2.1, 3.2, 2.1) + 5.0) - 0.5) * 0.9;
                     furche = smoothstep(0.02, 0.6, platten) * 0.8 + 0.2 * wolkig(vOrt * 45.0);
                     diffuseColor.rgb *= mix(vec3(1.0), (0.7 + 2.6 * furche) * vec3(1.0, 0.97, 0.92), nah);
-                }` : '';
+                }
+                // Baumhöhle: innen dunkel, außen ein Wulst aus Rinde
+                float rand = vOrt.x > 0.0 && vMerkmal.y < 0.5 ? length(vec2((vOrt.y - ${BAU.hoehe.toFixed(2)}) / 0.36, vOrt.z / 0.23)) : 9.0;
+                float wulst = smoothstep(1.45, 1.12, rand);
+                diffuseColor.rgb *= 1.0 + wulst * 0.7;
+                furche += wulst * 2.0;
+                if (vMerkmal.y < 0.5 && !gl_FrontFacing) diffuseColor.rgb *= 0.1;` : '';
         s.fragmentShader = `uniform float uBlass;\nuniform float uKahl;\nuniform sampler2D uLaub;\nvarying vec4 vMerkmal;\nvarying vec2 vBlatt;\nvarying vec3 vOrt;\n${RAUSCHEN}\n${GEGENLICHT}\n${s.fragmentShader}`
             .replace('#include <color_fragment>', `#include <color_fragment>
                 if (vMerkmal.y > 0.5) { vec4 b = texture2D(uLaub, vBlatt); diffuseColor.rgb *= b.rgb / max(b.a, 0.3) * 1.25; diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)) * vec3(1.9, 1.0, 0.3), uKahl); }
@@ -303,7 +314,12 @@ function platziere(id, d, i, r)
     };
     if (id === 'eiche')
     {
-        if (i % 9 === 4) p.pos.set(i % 2 ? 20 : -20.5, 0, 3 + (i % 5));
+        if (i % 9 === 4)
+        {
+            p.pos.set(i % 2 ? 20 : -20.5, 0, 3 + (i % 5));
+            // Die Baumhöhle zeigt zur Wiese.
+            p.dreh = -zurWiese(p.pos);
+        }
         else aufRing(15, 24, Math.PI * 1.03, Math.PI * 1.97);
         p.groesse *= 0.85 + r() * 0.35;
     }
@@ -502,6 +518,13 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
     const verbindungen = VERBINDUNGEN.map(baueVerbindung);
     for (const { gruppe } of verbindungen) szene.add(gruppe);
 
+    // Pfoten und Nuss hängen an der Kamera, dafür muss sie Teil der Szene sein.
+    szene.add(kamera);
+    const habicht = artMaterial('habicht', { art: 'flug', schlag: 11, ausschlag: 0.55 }, laub);
+    const begleiter = baueBegleiter(szene, kamera, habicht);
+    const schauer = baueRegen();
+    szene.add(schauer);
+
     const wenigBewegung = window.matchMedia('(prefers-reduced-motion: reduce)');
     const o = new THREE.Object3D();
     const voraus = new THREE.Vector3();
@@ -516,6 +539,7 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
     let bewegung = 0;
     let blickziel = null;
     let fahrt = null;
+    let regen = 0;
     let aufloesung = Math.min(window.devicePixelRatio, 1.5);
     // Die ersten Bilder zählen nicht, da übersetzt der Browser noch Shader.
     let bilder = -60;
@@ -647,6 +671,8 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
         kamera.position.copy(vorher.position);
         aufloesung = vorher.aufloesung;
         steuerung.enabled = true;
+        begleiter.zeige(null);
+        insel.uniforms.uNuss.value.set(999, 999);
         groesse();
         beiEnde();
     }
@@ -655,10 +681,13 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
     {
         fahrt.zeit += dt;
         if (fahrt.zeit >= DAUER || !fahrtMoeglich()) return beendeFahrt();
-        const { auge, blick, rollen, lid } = fahrt.bahn(fahrt.zeit, ruhig);
+        const pose = fahrt.bahn(fahrt.zeit, ruhig);
+        const { auge, blick, rollen, lid } = pose;
         kamera.position.set(...auge);
         kamera.lookAt(voraus.set(...blick).add(kamera.position));
         kamera.rotateZ(rollen);
+        begleiter.zeige(pose);
+        habicht.uniforms.uZeit.value = ruhig ? 0 : fahrt.zeit;
         fahrt.lider.style.setProperty('--lid', lid.toFixed(3));
     }
 
@@ -680,7 +709,9 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
         starteFahrt(lider, beiEnde)
         {
             if (fahrt || !fahrtMoeglich()) return;
-            fahrt = { zeit: 0, bahn: baueFahrt(eichen.plaetze[HEIMATBAUM], bodenhoehe), lider, beiEnde, vorher: { position: kamera.position.clone(), aufloesung } };
+            const bahn = baueFahrt(eichen.plaetze[HEIMATBAUM], bodenhoehe);
+            insel.uniforms.uNuss.value.set(bahn.nuss[0], bahn.nuss[2]);
+            fahrt = { zeit: 0, bahn, lider, beiEnde, vorher: { position: kamera.position.clone(), aufloesung } };
             lider.style.setProperty('--lid', 1);
             steuerung.enabled = false;
             groesse();
@@ -728,7 +759,13 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
             insel.uniforms.uKarg.value += (kargheit(modell) - insel.uniforms.uKarg.value) * (1 - Math.exp(-dt * 2));
             insel.uniforms.uZeit.value = ruhig ? 0 : bewegung;
             const nass = Math.min(1, modell.regler.feuchtigkeit / 45);
-            insel.boden.material.color.lerp(feucht.setRGB(1.75 - 0.75 * nass, 1.2 - 0.2 * nass, 0.8 + 0.2 * nass), 1 - Math.exp(-dt * 2));
+            regen += (regenstaerke(bewegung, modell.regler.feuchtigkeit) - regen) * (1 - Math.exp(-dt * 1.5));
+            schauer.zeichne(regen, bewegung, fahrt && kamera.position, ruhig);
+            sonne.intensity = 4.6 - 2.9 * regen;
+            szene.backgroundIntensity = 1 - 0.5 * regen;
+            szene.environmentIntensity = 0.85 - 0.25 * regen;
+            insel.boden.material.roughness = 0.95 - 0.45 * regen;
+            insel.boden.material.color.lerp(feucht.setRGB(1.75 - 0.75 * nass, 1.2 - 0.2 * nass, 0.8 + 0.2 * nass).multiplyScalar(1 - 0.35 * regen), 1 - Math.exp(-dt * 2));
             insel.gras.material.color.copy(insel.boden.material.color);
 
             for (const vb of verbindungen)
