@@ -53,10 +53,10 @@ export class Modell
         const { klima } = artVon[id];
         for (const [regler, zuTief, zuHoch] of [['temperatur', 'es zu kalt ist', 'es zu heiß ist'], ['feuchtigkeit', 'es zu trocken ist', 'es zu nass ist']])
         {
-            const [unten, oben, verlust] = klima[regler];
+            const [unten, oben, zuviel, zuwenig = zuviel] = klima[regler];
             const wert = this.regler[regler];
-            const abstand = Math.max(unten - wert, wert - oben, 0);
-            liste.push({ schluessel: regler, wert: -abstand * verlust, ursache: wert < unten ? zuTief : zuHoch });
+            const verlust = Math.max((unten - wert) * zuwenig, (wert - oben) * zuviel, 0);
+            liste.push({ schluessel: regler, wert: -verlust, ursache: wert < unten ? zuTief : zuHoch });
         }
         liste.push({ schluessel: 'pestizide', wert: -this.regler.pestizide / 100 * klima.pestizide, ursache: 'die Belastung durch Pestizide zu hoch ist' });
         liste.push({ schluessel: 'stoerungen', wert: -this.regler.stoerungen / 100 * klima.stoerungen, ursache: 'Mähen, Lärm und Licht zu stark stören' });

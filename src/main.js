@@ -15,7 +15,7 @@ const TEMPI = [[0, '❚❚', 'Pause'], [1, '1×', 'Normales Tempo: eine Woche pr
 $('tempo').innerHTML = TEMPI.map(([t, text, titel]) => `<button type="button" data-tempo="${t}" aria-label="${titel}" title="${titel}">${text}</button>`).join('');
 $('artenliste').innerHTML = ARTEN.map(({ id, name }) => `<li><button type="button" data-art="${id}">${symbol(id)}<span class="name">${name}</span><span class="wert"></span><span class="siegel"></span></button></li>`).join('');
 $('marken').innerHTML = ARTEN.map(({ id, name }) => `<button type="button" class="marke" tabindex="-1" data-art="${id}"><span class="ring">${symbol(id)}<span class="siegel"></span></span><span class="schild">${name}</span></button>`).join('');
-$('umwelt').insertAdjacentHTML('beforeend', Object.entries(REGLER).map(([id, r]) => `<label title="${r.hinweis ?? ''}"><span>${r.name}</span><output id="wert-${id}"></output><input type="range" id="${id}" data-regler="${id}" min="${r.min}" max="${r.max}" value="${r.start}"></label>`).join(''));
+$('umwelt').insertAdjacentHTML('beforeend', Object.entries(REGLER).map(([id, r]) => `<label><span>${r.name}</span><output id="wert-${id}"></output><input type="range" id="${id}" data-regler="${id}" min="${r.min}" max="${r.max}" value="${r.start}">${r.hinweis ? `<small>${r.hinweis}</small>` : ''}</label>`).join(''));
 $('experimente').insertAdjacentHTML('beforeend', EXPERIMENTE.map(({ id, name }) => `<button type="button" data-experiment="${id}">${name}</button>`).join(''));
 
 const zeilen = Object.fromEntries(ARTEN.map(({ id }) => [id, $('artenliste').querySelector(`[data-art=${id}]`)]));

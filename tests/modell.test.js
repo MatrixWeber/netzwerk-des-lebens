@@ -71,6 +71,22 @@ describe('Folgen', () => {
         expect(meldung(m, 'blumen', 'verschwunden').text).toContain('zu trocken');
         expect(meldung(m, 'hummel', 'gekippt').ursacheArt).toBe('blumen');
     });
+
+    it('Kälte: ab 12 °C folgenlos, bei 8 °C belastend, bei 5 °C bricht das Netz zusammen', () => {
+        const bei = (grad) => nach(520, (x) => x.setzeRegler('temperatur', grad));
+        const [mild, kuehl, kalt] = [12, 8, 5].map(bei);
+        for (const id of ids) expect(mild.bestand[id], id).toBeCloseTo(1, 2);
+        for (const id of ['falter', 'marienkaefer', 'fledermaus']) expect(kuehl.bestand[id], id).toBeLessThan(0.8);
+        for (const id of ids) expect(['gekippt', 'verschwunden'], id).not.toContain(kuehl.zustand[id]);
+        for (const id of ['blumen', 'hummel', 'falter', 'fledermaus']) expect(kalt.zustand[id], id).toBe('verschwunden');
+        expect(kalt.zustand.marienkaefer).toBe('gekippt');
+        expect(kalt.log.some((e) => e.art === 'falter' && e.text.includes('zu kalt'))).toBe(true);
+    });
+
+    it.each([[10, false], [8, false], [5, false], [10, true], [8, true], [5, true]])('Eichen wachsen bei %d °C nicht über den Normalbestand hinaus (ohne Hummeln: %s)', (grad, ohneHummeln) => {
+        const m = nach(1000, (x) => { if (ohneHummeln) x.entfernen('hummel'); x.setzeRegler('temperatur', grad); });
+        expect(m.bestand.eiche).toBeLessThanOrEqual(1);
+    });
 });
 
 describe('Eingriffe', () => {
