@@ -1,18 +1,21 @@
-// Kamerafahrt aus den Augen eines Eichhörnchens: aus dem Bau den Stamm hinunter, durch die Wiese zu einer Haselnuss,
-// dann erschreckt ein Habicht das Tier und es flieht mit der Nuss zurück in den Bau.
-export const DAUER = 37;
-// Baumhöhle in Einheiten der Baumgröße, auf der +x-Seite der Eiche
-export const BAU = { hoehe: 3.7 };
+// Kamerafahrt aus den Augen eines Eichhörnchens: aus dem Bau den Stamm hinunter, durch die Wiese zu einer Eichel,
+// dann erschreckt ein Habicht das Tier, es flieht zurück in den Bau und legt die Eichel zum Vorrat.
+export const DAUER = 39;
+// Baumhöhle in Einheiten der Baumgröße, auf der +x-Seite der Eiche: Lage und halbe Öffnung
+export const BAU = { hoehe: 4.4, hoch: 0.19, breit: 0.14 };
 const GRIFF = 16.4;
 const SCHRECK = 22.4;
+const ABLAGE = 34;
+// So tief unter den Augen liegt der Vorrat im Bau.
+const VORRAT_TIEFE = 0.46;
 
 // Zeit in s, Ort, Abstand (am Stamm: von der Rinde), seitlich, Höhe (im Bau und am Stamm: Anteil der Baumgröße), Drehung und Neigung in Grad.
 // Drehung 0 blickt vom Baum zur Wiese, 180 zum Baum.
 const STUETZEN = [
-    [0, 'bau', 0, 0, BAU.hoehe, -8, -4],
-    [2.4, 'bau', 0, 0, BAU.hoehe, 8, -8],
+    [0, 'bau', 0.2, 0, BAU.hoehe, -8, -4],
+    [2.4, 'bau', 0.2, 0, BAU.hoehe, 8, -8],
     [3.4, 'stamm', 0.2, 0, BAU.hoehe, 0, -22],
-    [4.4, 'stamm', 0.3, 0, 3.2, 0, -62],
+    [4.4, 'stamm', 0.3, 0, 3.8, 0, -62],
     [7, 'stamm', 0.28, 0, 1.2, 0, -64],
     [8, 'stamm', 0.3, 0, 0.45, 5, -45],
     [8.8, 'boden', 1.9, 0.1, 0.5, 8, -5],
@@ -32,15 +35,17 @@ const STUETZEN = [
     [25.4, 'boden', 5, 3.2, 0.42, 204, 5],
     [26.7, 'boden', 1.9, 0.6, 0.45, 198, 14],
     [27.2, 'stamm', 0.35, 0, 0.5, 185, 48],
-    [29.6, 'stamm', 0.3, 0, 2.9, 180, 60],
+    [29.6, 'stamm', 0.3, 0, 3.6, 180, 60],
     [30.5, 'stamm', 0.3, 0, BAU.hoehe, 180, 5],
-    [31.3, 'bau', 0, 0, BAU.hoehe, 180, -10],
-    [32.5, 'bau', 0, 0, BAU.hoehe, 350, -4],
-    [DAUER, 'bau', 0, 0, BAU.hoehe, 366, -8],
+    [31.3, 'bau', 0.12, 0, BAU.hoehe, 180, -10],
+    [32.2, 'bau', 0.12, 0, BAU.hoehe, 180, -62],
+    [35.1, 'bau', 0.12, 0, BAU.hoehe, 180, -62],
+    [36.3, 'bau', 0.2, 0, BAU.hoehe, 350, -4],
+    [DAUER, 'bau', 0.2, 0, BAU.hoehe, 366, -8],
 ];
-const BLINZELN = [3, 9.9, 15.1, 18.4, 24.4, 33.4];
+const BLINZELN = [3, 9.9, 15.1, 18.4, 24.4, ABLAGE, 37.3];
 // Bei reduzierter Bewegung: Standbilder statt Fahrt
-const STATIONEN = [1.3, 6, 16, 18.8, 21.5, 34.5];
+const STATIONEN = [1.3, 6, 16, 18.8, 21.5, 34.2];
 
 const begrenzt = (x) => Math.min(1, Math.max(0, x));
 const weich = (x) => begrenzt(x) ** 2 * (3 - 2 * begrenzt(x));
@@ -48,7 +53,7 @@ const zufallswert = (k) => { const x = Math.sin(k * 127.1) * 43758.5453; return 
 
 export function stammradius(h)
 {
-    const profil = [[-0.15, 0.95], [0.25, 0.59], [1.2, 0.48], [3.6, 0.41], [5.4, 0.35]];
+    const profil = [[-0.15, 0.95], [0.25, 0.59], [1.2, 0.48], [4.4, 0.41], [6.6, 0.35]];
     const i = Math.max(1, profil.findIndex(([y]) => y >= h));
     const [[a, ra], [b, rb]] = [profil[i - 1], profil[i]];
     return ra + (rb - ra) * (h - a) / (b - a);
@@ -97,13 +102,18 @@ export function baueFahrt(baum, bodenhoehe)
     };
     const plus = (a, b, k) => a.map((v, i) => v + b[i] * k);
 
-    // Die Nuss liegt genau dort, wohin das Eichhörnchen beim Zugreifen schaut.
+    // Die Eichel liegt genau dort, wohin das Eichhörnchen beim Zugreifen schaut.
     const beimGriff = spur(GRIFF);
     const griffAuge = stelle(...beimGriff);
     const griffBlick = richtung(beimGriff[3], beimGriff[4]);
-    let nussweite = 0.3;
-    while (nussweite < 1 && griffAuge[1] + griffBlick[1] * nussweite - 0.06 > bodenhoehe(griffAuge[0] + griffBlick[0] * nussweite, griffAuge[2] + griffBlick[2] * nussweite)) nussweite += 0.01;
-    const nuss = plus(griffAuge, griffBlick, nussweite);
+    let eichelweite = 0.3;
+    while (eichelweite < 1 && griffAuge[1] + griffBlick[1] * eichelweite - 0.06 > bodenhoehe(griffAuge[0] + griffBlick[0] * eichelweite, griffAuge[2] + griffBlick[2] * eichelweite)) eichelweite += 0.01;
+    const eichel = plus(griffAuge, griffBlick, eichelweite);
+
+    // Ebenso beim Ablegen auf den Vorrat
+    const beimAblegen = spur(ABLAGE);
+    const ablageweite = VORRAT_TIEFE / -Math.sin(beimAblegen[4] * Math.PI / 180);
+    const ablage = plus(stelle(...beimAblegen), richtung(beimAblegen[3], beimAblegen[4]), ablageweite);
 
     // Der Habicht stößt aus der Blickrichtung herab, streicht knapp über den Kopf und zieht davon.
     const beimSchreck = spur(SCHRECK);
@@ -133,23 +143,24 @@ export function baueFahrt(baum, bodenhoehe)
         {
             const [a, b] = [spur(t - 0.05), spur(t + 0.05)];
             lauf = begrenzt(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 0.1 / 2);
-            h += Math.abs(Math.sin(takt)) * 0.09 * lauf;
+            // Am Stamm und im engen Eingang hüpft es nicht.
+            h += Math.abs(Math.sin(takt)) * 0.09 * lauf * verlauf(8, 0.6) * (1 - verlauf(26.5, 0.5));
             neigung += Math.cos(takt * 2) * 1.3 * lauf;
             rollen = Math.sin(takt) * 0.03 * lauf;
             // Blicksprünge: kurz und schnell, dazwischen ruht der Blick.
             const k = Math.floor(t / 0.75);
             const sprung = weich((t / 0.75 - k) / 0.17);
             const blick = (n) => zufallswert(k + n) * (1 - sprung) + zufallswert(k + 1 + n) * sprung;
-            // Beim Zugreifen und beim Blick zum Habicht bleibt der Blick fest.
-            const frei = (1 - verlauf(15.2, 0.4) + verlauf(17, 0.5)) * (1 - verlauf(19.4, 0.4) + verlauf(23, 0.5));
+            // Beim Zugreifen, beim Blick zum Habicht und beim Ablegen bleibt der Blick fest.
+            const frei = (1 - verlauf(15.2, 0.4) + verlauf(17, 0.5)) * (1 - verlauf(19.4, 0.4) + verlauf(23, 0.5)) * (1 - verlauf(31.8, 0.4) + verlauf(35, 0.5));
             dreh += blick(0) * (13 - 9 * lauf) * frei;
             neigung += blick(50) * (5 - 3 * lauf) * frei;
             const zucken = Math.max(0, 1 - Math.abs(t - SCHRECK - 0.15) / 0.3);
             rollen += Math.sin(t * 60) * 0.05 * zucken;
             for (const m of BLINZELN) lid = Math.max(lid, 1.25 - Math.abs(t - m) / 0.11);
         }
-        const maul = verlauf(SCHRECK, 0.25) * (1 - verlauf(33.6, 0.6));
-        const halten = verlauf(GRIFF, 0.7) * (1 - verlauf(SCHRECK, 0.25)) + verlauf(33.6, 0.6);
+        const maul = verlauf(SCHRECK, 0.25) * (1 - verlauf(32.4, 0.5));
+        const halten = verlauf(GRIFF, 0.7) * (1 - verlauf(SCHRECK, 0.25)) + verlauf(32.4, 0.5) * (1 - verlauf(33.2, 0.75));
         return {
             auge: stelle(weg, seite, h),
             blick: richtung(dreh, neigung),
@@ -157,16 +168,17 @@ export function baueFahrt(baum, bodenhoehe)
             lid: weich(lid),
             lauf,
             takt,
-            greifen: verlauf(GRIFF - 0.6, 0.5) * (1 - verlauf(GRIFF, 0.7)),
+            greifen: verlauf(GRIFF - 0.6, 0.5) * (1 - verlauf(GRIFF, 0.7)) + verlauf(33.2, 0.75) * (1 - verlauf(34.2, 0.6)),
             halten,
             klettern: verlauf(26.8, 0.5) * (1 - verlauf(30.2, 0.5)),
             maul,
-            nagen: ruhig ? 0 : Math.sin(t * 24) * 0.006 * halten * (t > 17.6 && t < 19.4 || t > 34.4 ? 1 : 0),
-            gegriffen: t >= GRIFF,
-            nuss,
-            nussweite,
+            nagen: ruhig ? 0 : Math.sin(t * 24) * 0.006 * halten * (t > 17.6 && t < 19.4 ? 1 : 0),
+            gegriffen: t >= GRIFF && t < ABLAGE,
+            eichel: t < ABLAGE ? eichel : ablage,
+            reichweite: t < SCHRECK ? eichelweite : ablageweite,
+            ablage,
             vogel: t > 18.5 && t < SCHRECK + 3 ? { ort: vogelort(t), voraus: vogelort(t + 0.05) } : null,
         };
     };
-    return Object.assign(pose, { nuss });
+    return Object.assign(pose, { eichel, ablage });
 }

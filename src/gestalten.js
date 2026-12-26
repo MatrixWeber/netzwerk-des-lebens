@@ -128,8 +128,8 @@ function strich(a, b, r0, r1 = r0, n = 5)
 
 const beide = (bauen) => [1, -1].flatMap(bauen);
 
-// Kurze Haare auf einem Körperteil, in dessen Farbe
-function pelz(koerper, anzahl, laenge, r)
+// Kurze Haare auf einem Körperteil, in dessen Farbe. Strich: wie weit sie sich nach +z legen, negativ nach hinten.
+function pelz(koerper, anzahl, laenge, r, richtung = -0.9)
 {
     const { position: p, normal: n, color: c } = koerper.attributes;
     const punkte = [];
@@ -143,7 +143,7 @@ function pelz(koerper, anzahl, laenge, r)
         q.fromBufferAttribute(n, k);
         s.set(r() - 0.5, r() - 0.5, r() - 0.5).cross(q).normalize().multiplyScalar(laenge * 0.1);
         const spitze = m.copy(o).addScaledVector(q, laenge * (0.6 + r() * 0.7));
-        spitze.z -= laenge * 0.9;
+        spitze.z += laenge * richtung;
         const hell = 0.8 + r() * 0.5;
         for (const v of [o.clone().add(s), o.clone().sub(s), spitze])
         {
@@ -203,9 +203,9 @@ function eiche()
 {
     const r = zufall(41);
     const rinde = (x, y, z) => new THREE.Color('#5d4938').multiplyScalar(0.72 + 0.4 * Math.abs(Math.sin(Math.atan2(y, x) * 7 + z * 1.5)));
-    const stamm = leib([[-0.15, 0.95, 0.95, 0], [0.25, 0.57, 0.58, 0], [1.2, 0.45, 0.44, 0.03], [3.6, 0.4, 0.4, 0], [5.4, 0.3, 0.3, -0.04], [7.4, 0.17, 0.17, 0.05], [9, 0.05, 0.05, 0]], { seg: 24, fein: 26 });
+    const stamm = leib([[-0.15, 0.95, 0.95, 0], [0.25, 0.57, 0.58, 0], [1.2, 0.45, 0.44, 0.03], [4.4, 0.4, 0.4, 0], [6.6, 0.3, 0.3, -0.04], [9.2, 0.17, 0.17, 0.05], [11.2, 0.05, 0.05, 0]], { seg: 24, fein: 26 });
     const teile = [teil(stamm, rinde, { dreh: [-Math.PI / 2, 0, 0], rau: 0.95 })];
-    const mitte = new THREE.Vector3(0, 8, 0);
+    const mitte = new THREE.Vector3(0, 10, 0);
     const karten = { p: [], n: [], u: [], farbe: [] };
     const normale = new THREE.Vector3();
     const punkt = new THREE.Vector3();
@@ -218,8 +218,8 @@ function eiche()
         const h = 1 - (b + 0.5) / 30 * 1.6;
         const a = b * 2.4;
         const w = Math.sqrt(1 - h * h);
-        const ort = new THREE.Vector3(Math.cos(a) * w * 2.7, 8 + h * 2.5 + r() * 0.3, Math.sin(a) * w * 2.7);
-        const start = [0, 4.7 + r() * 1.7, 0];
+        const ort = new THREE.Vector3(Math.cos(a) * w * 2.8, 10 + h * 2.8 + r() * 0.3, Math.sin(a) * w * 2.8);
+        const start = [0, 6 + r() * 2.2, 0];
         const knie = [ort.x * 0.45, start[1] + (ort.y - start[1]) * 0.4, ort.z * 0.45];
         if (b % 2) teile.push(teil(strich(start, knie, 0.13, 0.08), '#5a4636', { rau: 0.95 }), teil(strich(knie, ort.toArray(), 0.08, 0.025), '#5a4636', { rau: 0.95 }));
         const radius = 0.95 + r() * 0.35;
@@ -230,7 +230,7 @@ function eiche()
             punkt.copy(ort).addScaledVector(normale, radius * tief);
             drehung.setFromEuler(new THREE.Euler(r() * 6.3, r() * 6.3, r() * 6.3));
             const g = 0.36 + r() * 0.22;
-            const licht = 0.5 + 0.3 * tief + 0.1 * (punkt.y - 8) + 0.12 * normale.y;
+            const licht = 0.5 + 0.3 * tief + 0.1 * (punkt.y - 10) + 0.12 * normale.y;
             gruen.setHSL(0.225 + r() * 0.035, 0.52, 0.31).multiplyScalar(Math.max(0.3, licht));
             normale.multiplyScalar(0.7).add(ecke.copy(punkt).sub(mitte).normalize()).normalize();
             for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]])
@@ -405,30 +405,68 @@ function fledermaus()
     ];
 }
 
-// Vorderpfote des Eichhörnchens, Finger nach +z
+// Vorderpfote des Eichhörnchens, Finger nach +z: schlanker Unterarm, schmaler Handrücken, vier lange Finger, Daumenstummel
 function pfote()
 {
-    const arm = teil(leib([[-0.34, 0.06, 0.06, -0.03], [-0.12, 0.042, 0.042, 0], [0, 0.03, 0.026, 0], [0.05, 0.036, 0.022, 0], [0.085, 0.012, 0.01, -0.004]], { seg: 14, fein: 18 }), (x, y, z) => (z > 0.02 ? '#5f3d28' : y < -0.02 ? '#cdbba2' : '#80512f'), { rau: 1 });
+    const r = zufall(9);
+    const ton = new THREE.Color();
+    const fell = (x, y, z) => ton.set(y < -0.016 ? '#c4b49c' : '#85583a').lerp(new THREE.Color('#5a4232'), THREE.MathUtils.smoothstep(z, -0.09, 0.05) * 0.8);
+    const arm = teil(leib([[-0.36, 0.06, 0.058, -0.035], [-0.2, 0.042, 0.042, -0.008], [-0.07, 0.027, 0.026, 0], [-0.02, 0.024, 0.02, 0.001]], { seg: 32, fein: 44 }), fell, { rau: 1 });
+    const hand = teil(leib([[-0.03, 0.0245, 0.0205, 0.001], [0, 0.027, 0.02, 0.002], [0.03, 0.035, 0.019, 0.003], [0.06, 0.033, 0.015, 0], [0.078, 0.02, 0.008, -0.003]], { seg: 28, fein: 26 }), fell, { rau: 1 });
+    const finger = [[-0.027, -0.3, 0.8], [-0.0095, -0.09, 1], [0.0095, 0.09, 1.04], [0.027, 0.3, 0.84]].flatMap(([x, dreh, l]) => {
+        const lage = { pos: [x, 0.002, 0.058], dreh: [0, dreh, 0], rau: 0.9 };
+        const glied = teil(leib([[-0.012, 0.009, 0.009, 0], [0.014 * l, 0.0098, 0.0095, 0.007], [0.032 * l, 0.0078, 0.0078, 0.009], [0.043 * l, 0.0088, 0.0086, 0.007], [0.06 * l, 0.0066, 0.0066, -0.001], [0.073 * l, 0.0078, 0.0076, -0.008], [0.083 * l, 0.0035, 0.0035, -0.01]], { seg: 14, fein: 22 }), (a, b, z) => (b < -0.004 ? '#80605a' : z > 0.05 * l ? '#574039' : '#5f4536'), lage);
+        const kralle = teil(leib([[0.074 * l, 0.0036, 0.0045, -0.005], [0.09 * l, 0.0026, 0.0036, -0.007], [0.106 * l, 0.0005, 0.0005, -0.019]], { seg: 8, fein: 8 }), '#17110e', { ...lage, rau: 0.25 });
+        return [glied, pelz(glied, 260, 0.0035, r, 1.4), kralle];
+    });
     return [
         arm,
-        pelz(arm, 2600, 0.02, zufall(9)),
-        ...[-0.03, -0.011, 0.01, 0.029].flatMap((x, i) => {
-            const l = [0.055, 0.075, 0.072, 0.05][i];
-            const [a, b, c] = [[x, 0, 0.06], [x * 1.45, 0.012, 0.06 + l * 0.6], [x * 1.6, -0.016, 0.06 + l]];
-            return [
-                teil(strich(a, b, 0.0115, 0.0095, 7), '#573826', { rau: 0.95 }),
-                teil(kugel(0.0098, 8), '#573826', { pos: b, rau: 0.95 }),
-                teil(strich(b, c, 0.0095, 0.007, 7), '#4b3022', { rau: 0.95 }),
-                teil(strich(c, [c[0], c[1] - 0.02, c[2] + 0.018], 0.006, 0.001, 6), '#1d1512', { rau: 0.3 }),
-            ];
-        }),
+        pelz(arm, 9000, 0.011, r, 1.6),
+        hand,
+        pelz(hand, 3500, 0.005, r, 1.5),
+        ...finger,
+        ...[-0.022, 0, 0.022].map((x) => teil(kugel(0.011, 8), '#6e4d43', { pos: [x, -0.013, 0.052], skal: [1, 0.6, 1.1] })),
     ];
 }
 
-function haselnuss()
+// Eichel mit der Spitze nach unten, der Fruchtbecher sitzt oben
+function eichel()
 {
-    const profil = [[0.001, -0.075], [0.04, -0.07], [0.068, -0.03], [0.072, 0.015], [0.05, 0.06], [0.016, 0.085], [0.001, 0.092]].map((p) => new THREE.Vector2(...p));
-    return [teil(new THREE.LatheGeometry(new THREE.SplineCurve(profil).getPoints(18), 24), (x, y, z) => (y < -0.045 ? '#b8a183' : Math.sin(Math.atan2(z, x) * 11) > 0.75 ? '#54351f' : '#79502f'), { rau: 0.42 })];
+    const drehe = (punkte, n) => new THREE.LatheGeometry(new THREE.SplineCurve(punkte.map((p) => new THREE.Vector2(...p))).getPoints(n), 26);
+    const becher = drehe([[0.052, 0.022], [0.0605, 0.028], [0.061, 0.045], [0.048, 0.068], [0.022, 0.081], [0.001, 0.083]], 24);
+    const p = becher.attributes.position;
+    // Schuppen des Bechers
+    const schuppe = (x, y, z) => Math.sin(Math.atan2(z, x) * 13 + Math.round(y * 130) * Math.PI) * Math.cos(y * 130 * Math.PI * 2);
+    for (let i = 0; i < p.count; i++)
+    {
+        const k = 1 + schuppe(p.getX(i), p.getY(i), p.getZ(i)) * 0.03;
+        p.setXYZ(i, p.getX(i) * k, p.getY(i), p.getZ(i) * k);
+    }
+    becher.computeVertexNormals();
+    return [
+        teil(drehe([[0.001, -0.108], [0.006, -0.101], [0.012, -0.094], [0.038, -0.074], [0.053, -0.035], [0.055, 0.005], [0.05, 0.035]], 24), (x, y, z) => (y < -0.095 ? '#33241a' : Math.sin(Math.atan2(z, x) * 9) > 0.8 ? '#5a4322' : y > 0 ? '#7d6a35' : '#6d5128'), { rau: 0.35 }),
+        teil(becher, (x, y, z) => (schuppe(x, y, z) > 0 ? '#75654c' : '#4b3e2d'), { rau: 0.95 }),
+        teil(strich([0, 0.08, 0], [0.006, 0.108, 0.003], 0.007, 0.006, 8), '#4b3a28', { rau: 0.95 }),
+    ];
+}
+
+// Eichelvorrat auf trockenem Laub. Im Ursprung, obenauf, ist Platz für die neue Eichel.
+function vorrat()
+{
+    const r = zufall(21);
+    const lege = (q, a, y) => {
+        const lage = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(Math.PI / 2 + (r() - 0.5) * 0.3, 0, r() * 6.3, 'YXZ')).premultiply(new THREE.Matrix4().makeRotationY(r() * 6.3));
+        return eichel().map((g) => g.applyMatrix4(lage).translate(Math.cos(a) * q, y, Math.sin(a) * q));
+    };
+    return [
+        teil(kugel(0.33, 16), '#2e2117', { pos: [0, -0.17, 0], skal: [1, 0.14, 1], rau: 1 }),
+        ...Array.from({ length: 70 }, () => {
+            const [a, q] = [r() * 6.3, Math.sqrt(r()) * 0.3];
+            return teil(blatt(0.13, 0.035, { hoch: 0.025 }), ['#6b4a2a', '#7d5a30', '#543a24'][Math.floor(r() * 3)], { pos: [Math.cos(a) * q, -0.13 + r() * 0.02, Math.sin(a) * q], dreh: [(r() - 0.5) * 0.7, r() * 6.3, (r() - 0.5) * 0.5], rau: 0.95 });
+        }),
+        ...Array.from({ length: 4 }, (_, i) => lege(0.07, i * 1.57, -0.075)).flat(),
+        ...Array.from({ length: 8 }, (_, i) => lege(0.18 + r() * 0.03, i * 0.785 + 0.3, -0.085)).flat(),
+    ];
 }
 
 function habicht()
@@ -459,7 +497,7 @@ function habicht()
 
 export function gestalt(id)
 {
-    const bauen = { blumen: blume, eiche, hummel, falter, blattlaus, marienkaefer, regenwurm, pilze: pilz, kohlmeise, fledermaus, pfote, haselnuss, habicht };
+    const bauen = { blumen: blume, eiche, hummel, falter, blattlaus, marienkaefer, regenwurm, pilze: pilz, kohlmeise, fledermaus, pfote, eichel, vorrat, habicht };
     return mergeVertices(mergeGeometries(bauen[id]()));
 }
 

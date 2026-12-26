@@ -19,8 +19,8 @@ Benötigt einen aktuellen Browser mit WebGL 2. Auf schwacher Grafik senkt die Ap
 - `src/modell.js`: Simulation und Ereignisse, ohne Browser lauffähig
 - `src/szene.js`: Licht, Himmel, Boden, Wind und Bewegung
 - `src/fahrt.js`: Kamerafahrt „Als Eichhörnchen erleben“ (Bahn, Geschichte, Blicksprünge, Blinzeln)
-- `src/eichhoernchen.js`: Pfoten, Haselnuss und Habicht während der Kamerafahrt
-- `src/regen.js`: regelmäßige Schauer, Länge je nach Feuchtigkeit, ohne Wirkung auf das Modell
+- `src/eichhoernchen.js`: Pfoten, Eichel, Vorrat im Bau und Habicht während der Kamerafahrt
+- `src/regen.js`: regelmäßige Schauer, Länge je nach Feuchtigkeit, dazwischen welken Gras und Blumen; ohne Wirkung auf das Modell
 - `src/gestalten.js`: Formen und Zeichnung der Arten, vollständig im Code erzeugt (keine fremden Modelle oder Bilder)
 - `src/main.js`: Bedienung
 

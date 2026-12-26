@@ -11,6 +11,12 @@ export function regenstaerke(zeit, feuchtigkeit)
     return Math.max(0, Math.min(1, seit / 4, (laenge - seit) / 5));
 }
 
+// Durst der Pflanzen, 0 bis 1: wächst ohne Regen langsam, ein Schauer löscht ihn schnell.
+export function trockne(durst, regen, dt)
+{
+    return Math.max(0, Math.min(1, durst + dt * (regen > 0.1 ? -regen / 9 : 1 / 50)));
+}
+
 export function baueRegen()
 {
     const geo = new THREE.InstancedBufferGeometry();
@@ -36,7 +42,7 @@ export function baueRegen()
                 float weit = length(zurKamera);
                 vec3 quer = normalize(cross(fall, zurKamera)) * max(0.004, weit * 0.0005);
                 p += quer * position.x - normalize(fall) * position.y * (0.35 + start.w * 0.35);
-                vStelle = vec2(position.y, smoothstep(0.3, 1.5, weit));
+                vStelle = vec2(position.y, smoothstep(0.9, 2.0, weit));
                 gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
             }`,
         fragmentShader: `
