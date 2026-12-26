@@ -11,7 +11,7 @@ npm run dev     # Entwicklung auf http://127.0.0.1:8099
 npm test        # Gleichgewicht, Kettenreaktionen, Eingriffe
 ```
 
-Benötigt einen aktuellen Browser mit WebGL 2. Auf schwacher Grafik senkt die App von selbst die Auflösung der 3D-Ansicht.
+Benötigt einen aktuellen Browser mit WebGL 2. Auf schwacher Grafik verringert die App von selbst zuerst die Kantenglättung und erst bei starkem Ruckeln die Auflösung der 3D-Ansicht.
 
 ## Aufbau
 

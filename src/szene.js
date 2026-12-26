@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ARTEN, VERBINDUNGEN } from './arten.js';
@@ -20,6 +21,7 @@ const HEIMATBAUM = 4;
 const HALME = 36000;
 // Zusätzliche Halme entlang der Kamerafahrt, nur während der Fahrt sichtbar
 const HALME_NAH = 16000;
+const OBEN = new THREE.Vector3(0, 1, 0);
 const SONNE = new THREE.Vector3(-0.76, 0.46, -0.3).normalize();
 
 // anzahl: sichtbare Exemplare bei 100 %. ort: Mittelpunkt für Marke und Verbindungen.
@@ -125,6 +127,8 @@ function baueInsel()
         f = mix(f, mix(vec3(0.05, 0.034, 0.018), vec3(0.15, 0.085, 0.035), fein), wald * 0.8);
         f = mix(f, vec3(0.11, 0.075, 0.04), smoothstep(0.6, 0.75, grob) * 0.55);
         // Ausgetrocknete Erde reißt in Schollen auf.
+        float risse = smoothstep(0.5, 1.0, uDurst) * (1.0 - wald * 0.6);
+        if (risse > 0.0) {
         vec2 schief = vOrt.xz * 1.15 + (vec2(rauschen(vOrt * 2.3), rauschen(vOrt * 2.3 + 9.0)) - 0.5) * 0.9;
         float d1 = 9.0, d2 = 9.0;
         for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {
@@ -132,12 +136,14 @@ function baueInsel()
             float w = distance(schief, zelle + vec2(streu(vec3(zelle, 1.0)), streu(vec3(zelle, 2.0))));
             if (w < d1) { d2 = d1; d1 = w; } else d2 = min(d2, w);
         }
-        float risse = smoothstep(0.5, 1.0, uDurst) * (1.0 - wald * 0.6);
         f = mix(f, vec3(0.17, 0.115, 0.062), risse * 0.55);
         f *= 1.0 - 0.8 * risse * smoothstep(0.09, 0.02, d2 - d1);
+        }
         f = mix(f, vec3(0.12, 0.09, 0.05), smoothstep(0.75, 0.35, grob + 0.4 - uKarg * 0.5) * uKarg * (1.0 - wald * 0.7)) * (0.65 + 0.7 * fein);
 `, uniforms));
     boden.receiveShadow = true;
+    // Zuletzt gezeichnet, damit verdeckter Boden keine Rechenzeit kostet.
+    boden.renderOrder = 1;
     gruppe.add(boden);
 
     // Unter den Erdschichten läuft die Insel als Fels spitz zu.
@@ -256,12 +262,13 @@ function artMaterial(id, d, laub)
     const tief = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
     const nr = 'float(gl_InstanceID)';
     const bewegung = {
+        // exemplar.w: 1 fliegt, 0 sitzt mit angelegten Flügeln im Regenschutz
         flug: `
             float gleiten = ${id === 'kohlmeise' ? `smoothstep(-0.35, 0.15, sin(uZeit * 1.1 + ${nr} * 2.4))` : '1.0'};
             float spanne = abs(position.x);
-            float winkel = merkmal.x * (sin(uZeit * ${d.schlag?.toFixed(1)} + ${nr} * 1.7 - spanne * 1.1) * ${d.ausschlag?.toFixed(2)} * gleiten + 0.14);
+            float winkel = merkmal.x * (sin(uZeit * ${d.schlag?.toFixed(1)} + ${nr} * 1.7 - spanne * 1.1) * ${d.ausschlag?.toFixed(2)} * gleiten * exemplar.w + 0.14 + (1.0 - exemplar.w) * ${id === 'falter' ? '1.15' : '0.35'});
             transformed.xy = mix(transformed.xy, vec2(sign(position.x) * cos(winkel) * spanne, position.y + sin(winkel) * spanne), merkmal.x);
-            transformed.y -= (1.0 - merkmal.x) * sin(uZeit * ${d.schlag?.toFixed(1)} + ${nr} * 1.7) * gleiten * ${id === 'hummel' ? '0.0' : '0.05'};`,
+            transformed.y -= (1.0 - merkmal.x) * sin(uZeit * ${d.schlag?.toFixed(1)} + ${nr} * 1.7) * gleiten * exemplar.w * ${id === 'hummel' ? '0.0' : '0.05'};`,
         pflanze: id === 'pilze' ? '' : id === 'eiche' ? `
             // Jede Krone ist anders breit und hoch.
             float oben = smoothstep(5.5, 8.5, position.y);
@@ -372,6 +379,30 @@ function platziere(id, d, i, r)
         p.pos.set(d.ort[0] * 0.6 + Math.cos(a) * q, d.hoehe * (0.75 + r() * 0.6), d.ort[2] * 0.7 + Math.sin(a) * q);
     }
     return p;
+}
+
+// Platz bei Regen: Hummeln im Gras unter den Blüten, Falter am Stamm, Meisen und Fledermäuse in der Krone.
+function sucheSchutz(id, p, baeume, r)
+{
+    const start = p.blueten?.[0] ?? p.pos;
+    p.schutz = 0;
+    p.schwelle = 0.25 + r() * 0.45;
+    p.unterschlupf = start.clone();
+    p.haltung = new THREE.Quaternion().setFromAxisAngle(OBEN, p.dreh);
+    if (id !== 'hummel')
+    {
+        // Die ersten Eichen sterben zuletzt.
+        const nahe = baeume.slice(0, 14).sort((a, b) => a.pos.distanceTo(start) - b.pos.distanceTo(start));
+        p.baum = nahe[Math.floor(r() * 5)];
+        const a = Math.atan2(-p.baum.pos.z, -p.baum.pos.x) + (r() - 0.5) * 2.2;
+        const aussen = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+        const falter = id === 'falter';
+        p.unterschlupf.copy(p.baum.pos).addScaledVector(aussen, p.baum.groesse * (falter ? 0.5 : 1 + r() * 1.2));
+        p.unterschlupf.y += p.baum.groesse * (falter ? 1 + r() * 3.4 : 9 + r() * 1.5);
+        if (falter) p.haltung.setFromRotationMatrix(new THREE.Matrix4().makeBasis(aussen.clone().cross(OBEN), aussen, OBEN));
+    }
+    p.grund = bodenhoehe(p.unterschlupf.x, p.unterschlupf.z) + 0.3;
+    if (id === 'hummel') p.unterschlupf.y = p.grund;
 }
 
 function flugbahn(p, d, t, ziel)
@@ -500,15 +531,18 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
 
     // Mehrfachabtastung glättet Halme und Fühler, auch durch die Nachbearbeitung hindurch.
     const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { format: THREE.RGBFormat, type: THREE.UnsignedInt101111Type, samples: 4, resolveDepthBuffer: false }));
+    // Nur die Szene selbst (renderTarget2) braucht Kantenglättung. Die Kopie erspart dem Schein ein zweites Auflösen.
+    composer.renderTarget1.samples = 0;
     composer.addPass(new RenderPass(szene, kamera));
+    composer.addPass(new ShaderPass(CopyShader));
     const schein = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.22, 0.6, 0.95);
     composer.addPass(schein);
-    composer.addPass(new OutputPass());
     const stimmung = baueStimmung(szene, RAUSCHEN);
     composer.addPass(stimmung.farben);
 
     const laub = laubTextur();
     let blueten;
+    let baeume;
     const insel = baueInsel();
     szene.add(insel.gruppe);
 
@@ -534,10 +568,11 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
             const form = Math.floor(r() ** 1.3 * 3);
             if (id === 'blumen') c.set(BLUETEN[form][Math.floor(r() * 3)]);
             else c.setRGB(0.85 + r() * 0.45, 0.85 + r() * 0.25, 0.7 + r() * 0.3);
-            exemplar.set([c.r, c.g, c.b, form], i * 4);
+            exemplar.set([c.r, c.g, c.b, d.art === 'flug' ? 1 : form], i * 4);
         }
         mesh.geometry.setAttribute('exemplar', new THREE.InstancedBufferAttribute(exemplar, 4));
         if (id === 'blumen') blueten = plaetze.slice(0, 140).map((p) => p.pos.clone().setY(p.pos.y + p.groesse + 0.28));
+        if (id === 'eiche') baeume = plaetze;
         if (id === 'hummel')
         {
             for (const p of plaetze)
@@ -546,6 +581,7 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
                 p.blueten = blueten.toSorted((a, b) => a.distanceTo(start) - b.distanceTo(start)).slice(0, 7).sort(() => r() - 0.5);
             }
         }
+        if (d.art === 'flug') for (const p of plaetze) sucheSchutz(id, p, baeume, r);
         szene.add(mesh);
         return { id, d, mesh, uniforms, plaetze, gezeigt: 1, gezeichnet: -1, imWandel: false, ort: new THREE.Vector3(...d.ort), marke: marken[id] };
     });
@@ -578,6 +614,30 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
     // Die ersten Bilder zählen nicht, da übersetzt der Browser noch Shader.
     let bilder = -60;
     let bilderzeit = 0;
+    let zaeh = 0;
+
+    function glaette(stufe)
+    {
+        composer.renderTarget2.samples = stufe;
+        composer.renderTarget2.dispose();
+    }
+
+    // Zuerst Kantenglättung opfern: Weniger Bildpunkte als der Bildschirm machen alles unscharf.
+    function entlaste(fps)
+    {
+        zaeh = fps < 46 ? zaeh + 1 : 0;
+        // Ein einzelner Ruckler zählt nicht.
+        if (zaeh < 2) return;
+        zaeh = 0;
+        const { samples } = composer.renderTarget2;
+        if (aufloesung > 1) aufloesung = Math.max(1, aufloesung * 0.85);
+        else if (samples > 2) return glaette(2);
+        else if (fps > 24) return;
+        else if (samples) return glaette(0);
+        else if (aufloesung > 0.7) aufloesung = Math.max(0.7, aufloesung * 0.85);
+        else return;
+        groesse();
+    }
 
     // Fallen, liegen bleiben, vergehen. leben läuft dabei von 1 nach 0.
     function stirb(p, d, i)
@@ -594,7 +654,22 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
         return 1 - THREE.MathUtils.smoothstep(t, 0.72, 1);
     }
 
-    function setzeExemplare(g, dt, ruhig)
+    // Jedes Tier entscheidet für sich, wann der Regen zu stark wird, und fliegt danach wieder los.
+    function schuetze(p, i, schritt, ruhig, exemplar)
+    {
+        const ziel = regen > p.schwelle ? 1 : 0;
+        if (!p.stirbt) p.schutz = ruhig ? ziel : THREE.MathUtils.clamp(p.schutz + (ziel ? schritt : -schritt) / 3.5, 0, 1);
+        const f = THREE.MathUtils.smootherstep(p.schutz, 0, 1);
+        exemplar.setW(i, 1 - THREE.MathUtils.smoothstep(p.schutz, 0.85, 1));
+        if (!f) return;
+        // Ohne Baum bleibt nur der Boden.
+        voraus.copy(p.unterschlupf);
+        if (p.baum) voraus.y = THREE.MathUtils.lerp(p.grund, voraus.y, p.baum.leben);
+        o.position.lerp(voraus, f);
+        o.quaternion.slerp(p.haltung, f);
+    }
+
+    function setzeExemplare(g, dt, schritt, ruhig)
     {
         const { d, mesh, plaetze } = g;
         const ruhend = d.art === 'pflanze' || d.art === 'boden';
@@ -637,6 +712,7 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
                     const kurve = Math.atan2(richtung.z * danach.x - richtung.x * danach.z, richtung.x * danach.x + richtung.z * danach.z);
                     o.rotateZ(THREE.MathUtils.clamp(-kurve * 2.2, -0.9, 0.9));
                 }
+                schuetze(p, i, schritt, ruhig, mesh.geometry.attributes.exemplar);
             }
             else if (d.art === 'krabbel')
             {
@@ -659,6 +735,7 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
         }
         o.rotation.order = 'XYZ';
         mesh.instanceMatrix.needsUpdate = true;
+        if (d.art === 'flug') mesh.geometry.attributes.exemplar.needsUpdate = true;
         // three.js merkt sich die Hülle für Raycasts; sie gilt nur für die alte Anzahl.
         mesh.boundingSphere = null;
     }
@@ -738,6 +815,7 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
         fahrt = null;
         kamera.position.copy(vorher.position);
         aufloesung = vorher.aufloesung;
+        glaette(vorher.samples);
         steuerung.enabled = true;
         begleiter.zeige(null);
         insel.uniforms.uEichel.value.set(999, 999);
@@ -779,7 +857,7 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
             if (fahrt || !fahrtMoeglich()) return;
             const bahn = baueFahrt(eichen.plaetze[HEIMATBAUM], bodenhoehe);
             insel.uniforms.uEichel.value.set(bahn.eichel[0], bahn.eichel[2]);
-            fahrt = { zeit: 0, bahn, lider, beiEnde, vorher: { position: kamera.position.clone(), aufloesung } };
+            fahrt = { zeit: 0, bahn, lider, beiEnde, vorher: { position: kamera.position.clone(), aufloesung, samples: composer.renderTarget2.samples } };
             lider.style.setProperty('--lid', 1);
             steuerung.enabled = false;
             groesse();
@@ -800,15 +878,10 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
         zeichne(dt, modell, { auswahl, alleLinien, pausiert })
         {
             uhr += dt;
-            // Schwache Grafik: lieber etwas weicher als ruckelig.
             if (++bilder > 0) bilderzeit += dt;
             if (bilder === 60)
             {
-                if (bilderzeit > 60 / 46 && aufloesung > 0.7)
-                {
-                    aufloesung = Math.max(0.7, aufloesung * 0.85);
-                    groesse();
-                }
+                entlaste(60 / bilderzeit);
                 bilder = bilderzeit = 0;
             }
             const ruhig = wenigBewegung.matches;
@@ -825,7 +898,7 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
                 g.uniforms.uBlass.value = Math.min(1, Math.max(0, (0.85 - g.gezeigt) / 0.65));
                 if (g.id === 'blumen') g.uniforms.uDurst.value = durst;
                 if (g.id === 'eiche') g.uniforms.uKahl.value = Math.min(1, Math.max(0, (1 - g.gezeigt) * 2.5));
-                setzeExemplare(g, dt, ruhig);
+                setzeExemplare(g, dt, schritt, ruhig);
             }
             insel.uniforms.uKarg.value += (kargheit(modell) - insel.uniforms.uKarg.value) * (1 - Math.exp(-dt * 2));
             insel.uniforms.uDurst.value = durst;

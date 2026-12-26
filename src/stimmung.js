@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const STAUB = 260;
 
@@ -19,8 +19,9 @@ export function baueStimmung(szene, rauschen)
                 ${rauschen}
                 void main() {
                     vec3 p = vec3(vOrt * ${mass.toFixed(3)} + uZeit * 0.012, uZeit * 0.01 + ${mass.toFixed(3)} * 90.0);
-                    float n = wolkig(p + wolkig(p * 1.7) * 0.7);
-                    float hell = wolkig(p + vec3(-0.18, -0.07, 0.0) + wolkig(p * 1.7) * 0.7);
+                    float dreh = wolkig(p * 1.7) * 0.7;
+                    float n = wolkig(p + dreh);
+                    float hell = wolkig(p + vec3(-0.18, -0.07, 0.0) + dreh);
                     float dichte = smoothstep(0.4, 0.68, n) * smoothstep(150.0, 60.0, length(vOrt));
                     // Zur Sonne gewandte Ränder glühen, Täler bleiben violett.
                     vec3 c = mix(vec3(0.17, 0.12, 0.27), vec3(0.95, 0.5, 0.36), clamp(0.35 + (n - hell) * 5.0 + (n - 0.5) * 0.9, 0.0, 1.0));
@@ -67,15 +68,13 @@ export function baueStimmung(szene, rauschen)
     staub.frustumCulled = false;
     szene.add(staub);
 
-    const farben = new ShaderPass({
-        uniforms: { tDiffuse: { value: null }, uRegen: { value: 0 }, uDurst: { value: 0 } },
-        vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-        fragmentShader: `
-            uniform sampler2D tDiffuse;
-            uniform float uRegen, uDurst;
-            varying vec2 vUv;
-            void main() {
-                vec3 c = texture2D(tDiffuse, vUv).rgb;
+    // Die Farbstimmung läuft im Ausgabeschritt mit, das spart einen Durchgang über das ganze Bild.
+    const farben = new OutputPass();
+    Object.assign(farben.uniforms, { uRegen: { value: 0 }, uDurst: { value: 0 } });
+    farben.material.fragmentShader = farben.material.fragmentShader
+        .replace('void main() {', 'uniform float uRegen, uDurst;\nvoid main() {')
+        .replace(/\}\s*$/, `
+                vec3 c = clamp(gl_FragColor.rgb, 0.0, 1.0);
                 c = mix(c, c * c * (3.0 - 2.0 * c), 0.32);
                 float grau = dot(c, vec3(0.3, 0.59, 0.11));
                 c = mix(vec3(grau), c, 1.2 - 0.32 * uRegen - 0.18 * uDurst);
@@ -84,8 +83,7 @@ export function baueStimmung(szene, rauschen)
                 c *= mix(mix(vec3(1.0), vec3(0.93, 0.99, 1.08), uRegen), vec3(1.06, 1.0, 0.88), uDurst * (1.0 - uRegen));
                 c *= 1.0 - 0.3 * smoothstep(0.45, 0.95, length(vUv - 0.5) * 1.25);
                 gl_FragColor = vec4(c, 1.0);
-            }`,
-    });
+            }`);
 
     return {
         farben,

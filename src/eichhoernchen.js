@@ -22,7 +22,7 @@ export function baueBegleiter(szene, kamera, { material, tief })
     const vorrat = new THREE.Mesh(gestalt('vorrat'), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, envMapIntensity: 0.45, side: THREE.DoubleSide }));
     szene.add(vorrat);
     const habicht = new THREE.InstancedMesh(gestalt('habicht'), material, 1);
-    habicht.geometry.setAttribute('exemplar', new THREE.InstancedBufferAttribute(new Float32Array([1, 1, 1, 0]), 4));
+    habicht.geometry.setAttribute('exemplar', new THREE.InstancedBufferAttribute(new Float32Array([1, 1, 1, 1]), 4));
     habicht.customDepthMaterial = tief;
     habicht.castShadow = true;
     habicht.frustumCulled = false;
