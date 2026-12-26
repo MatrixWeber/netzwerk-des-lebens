@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Ein vereinfachtes Lernmodell: wie Lebewesen einer Wiese voneinander abhängen.">
+    <title>Netzwerk des Lebens</title>
+    <link rel="icon" href="data:,">
+</head>
+<body>
+    <canvas id="szene" aria-label="3D-Ansicht der Wiese. Alle Arten sind auch über die Artenliste erreichbar."></canvas>
+    <div id="marken" aria-hidden="true"></div>
+
+    <header>
+        <h1>Netzwerk des Lebens</h1>
+        <button id="modell-hinweis" type="button">Vereinfachtes Lernmodell – keine Vorhersage</button>
+    </header>
+
+    <aside id="links">
+        <details id="arten" class="blatt" open>
+            <summary>Arten</summary>
+            <ul id="artenliste"></ul>
+            <label class="schalter"><input id="alle-linien" type="checkbox"> Ganzes Netz zeigen</label>
+            <p class="legende"><span class="linie foerdert"></span> fördert <span class="linie bremst"></span> bremst</p>
+        </details>
+        <details id="ereignisse" class="blatt" open>
+            <summary>Ereignisse</summary>
+            <ol id="log" aria-live="polite" aria-relevant="additions"></ol>
+        </details>
+    </aside>
+
+    <section id="karte" class="blatt" aria-label="Info zur Art" hidden></section>
+
+    <details id="pult" class="blatt" open>
+        <summary>Steuerung</summary>
+        <div class="pult-inhalt">
+            <fieldset id="zeit">
+                <legend>Zeit <output id="woche"></output></legend>
+                <div class="gruppe" id="tempo"></div>
+                <button id="zuruecksetzen" type="button">Zurücksetzen</button>
+            </fieldset>
+            <fieldset id="umwelt"><legend>Umwelt</legend></fieldset>
+            <fieldset id="experimente"><legend>Experimente</legend></fieldset>
+        </div>
+    </details>
+
+    <dialog id="hinweis" aria-labelledby="hinweis-titel">
+        <h2 id="hinweis-titel">Ein Modell, nicht die Natur</h2>
+        <p>Diese Wiese ist ein vereinfachtes Lernmodell. Sie zeigt, <strong>wie</strong> Arten zusammenhängen. Sie sagt nicht voraus, was auf einer echten Wiese passiert.</p>
+        <ul>
+            <li>Zehn „Arten“ stehen für Tausende. Manche, wie Wiesenblumen oder Pilze, sind in Wirklichkeit ganze Artengruppen.</li>
+            <li>Die Prozentwerte und die Stärke der Verbindungen sind für das Lernen gewählt und nicht gemessen.</li>
+            <li>Alle nicht gezeigten Lebewesen stecken in einer festen Grundversorgung.</li>
+            <li>Es gibt keine Jahreszeiten. Tag- und nachtaktive Arten sind gleichzeitig zu sehen.</li>
+            <li>Tiere und Pflanzen sind nicht im richtigen Größenverhältnis dargestellt.</li>
+        </ul>
+        <form method="dialog"><button autofocus>Verstanden</button></form>
+    </dialog>
+    <script type="module" src="/src/main.js"></script>
+</body>
+</html>

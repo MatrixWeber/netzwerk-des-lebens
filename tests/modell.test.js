@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest';
+import { ARTEN, REGLER, VERBINDUNGEN } from '../src/arten.js';
+import { Modell } from '../src/modell.js';
+
+const ids = ARTEN.map(({ id }) => id);
+
+function nach(wochen, vorbereiten = () => {})
+{
+    const m = new Modell();
+    vorbereiten(m);
+    m.vor(wochen);
+    return m;
+}
+
+function meldung(m, art, zustand)
+{
+    return m.log.find((e) => e.art === art && e.zustand === zustand);
+}
+
+describe('Gleichgewicht', () => {
+    it('bleibt ohne Eingriff 520 Wochen zwischen 80 % und 120 %', () => {
+        const m = new Modell();
+        for (let woche = 0; woche < 520; woche++)
+        {
+            m.vor(1);
+            for (const id of ids) expect(m.bestand[id], id).toSatisfy((b) => b >= 0.8 && b <= 1.2);
+        }
+        expect(m.log).toEqual([]);
+    });
+
+    it.each(Object.entries(REGLER).flatMap(([id, r]) => [[id, -0.1 * (r.max - r.min)], [id, 0.1 * (r.max - r.min)]]))(
+        'kippt nicht bei kleiner Änderung von %s um %d', (id, delta) => {
+            const { min, max, start } = REGLER[id];
+            const m = nach(520, (x) => x.setzeRegler(id, Math.min(max, Math.max(min, start + delta))));
+            for (const art of ids) expect(m.zustand[art], art).toBe('stabil');
+        });
+
+    it('findet nach einem halbierten Bestand aller Arten zurück', () => {
+        const m = nach(600, (x) => { for (const id of ids) x.bestand[id] = 0.5; });
+        for (const id of ids) expect(m.bestand[id], id).toBeCloseTo(1, 1);
+    });
+});
+
+describe('Folgen', () => {
+    it.each(ids)('ein Verlust von %s kippt nur Arten mit lebenswichtiger Verbindung', (weg) => {
+        const m = nach(520, (x) => x.entfernen(weg));
+        const erwartet = VERBINDUNGEN.filter((v) => v.lebenswichtig && v.von === weg).map((v) => v.zu);
+        const gekippt = ids.filter((id) => id !== weg && ['gekippt', 'verschwunden'].includes(m.zustand[id]));
+        expect(gekippt.sort()).toEqual(erwartet.sort());
+    });
+
+    it('Hummeln verschwinden: Blumen und danach Nachtfalter leiden', () => {
+        const m = nach(100, (x) => x.starteExperiment('hummeln'));
+        const blumen = meldung(m, 'blumen', 'geschwaecht');
+        const falter = meldung(m, 'falter', 'geschwaecht');
+        expect(blumen.ursacheArt).toBe('hummel');
+        expect(falter.ursacheArt).toBe('blumen');
+        expect(falter.woche).toBeGreaterThan(blumen.woche);
+    });
+
+    it('Pestizid-Sommer: Insekten leiden direkt, Fledermäuse über ihre Beute', () => {
+        const m = nach(100, (x) => x.starteExperiment('pestizide'));
+        expect(meldung(m, 'hummel', 'gekippt').text).toContain('Pestizide');
+        expect(meldung(m, 'fledermaus', 'gekippt').ursacheArt).toBe('falter');
+    });
+
+    it('Dürre: Boden und Blumen leiden direkt, Hummeln über die Blumen', () => {
+        const m = nach(100, (x) => x.starteExperiment('duerre'));
+        expect(meldung(m, 'regenwurm', 'gekippt').text).toContain('zu trocken');
+        expect(meldung(m, 'blumen', 'gekippt').text).toContain('zu trocken');
+        expect(meldung(m, 'blumen', 'verschwunden').text).toContain('zu trocken');
+        expect(meldung(m, 'hummel', 'gekippt').ursacheArt).toBe('blumen');
+    });
+});
+
+describe('Eingriffe', () => {
+    it('lässt eine verschwundene Art nur durch Wiederansiedeln zurückkehren', () => {
+        const m = nach(200, (x) => x.entfernen('hummel'));
+        m.staerken('hummel');
+        expect(m.bestand.hummel).toBe(0);
+        m.wiederansiedeln('hummel');
+        expect(m.bestand.hummel).toBe(0.3);
+        m.vor(300);
+        expect(m.zustand.hummel).toBe('stabil');
+        expect(m.zustand.blumen).toBe('stabil');
+        expect(meldung(m, 'blumen', 'stabil').text).toContain('mehr Erdhummeln');
+    });
+
+    it('nennt den Grund, wenn das Wiederansiedeln scheitert', () => {
+        const m = nach(100, (x) => x.starteExperiment('duerre'));
+        m.wiederansiedeln('regenwurm');
+        m.vor(100);
+        expect(m.zustand.regenwurm).toBe('verschwunden');
+        expect(m.log.find((e) => e.art === 'regenwurm').text).toContain('zu trocken');
+    });
+
+    it('erholt sich erst ab 35 % vom Kippen', () => {
+        const m = new Modell();
+        for (const [bestand, zustand] of [[0.24, 'gekippt'], [0.3, 'gekippt'], [0.36, 'geschwaecht'], [0.3, 'geschwaecht'], [0.6, 'stabil']])
+        {
+            m.bestand.eiche = bestand;
+            m.pruefeZustand('eiche');
+            expect(m.zustand.eiche).toBe(zustand);
+        }
+    });
+
+    it('stellt mit Zurücksetzen den Ausgangszustand exakt her', () => {
+        const zustand = ({ naechsteId, ...rest }) => rest;
+        const m = nach(77.6, (x) => x.starteExperiment('duerre'));
+        m.zuruecksetzen();
+        expect(zustand(m)).toEqual(zustand(new Modell()));
+    });
+});
