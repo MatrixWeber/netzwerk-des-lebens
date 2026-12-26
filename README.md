@@ -1,26 +1,74 @@
 # Netzwerk des Lebens
 
-Interaktive 3D-Wiese, die zeigt, wie zehn Arten voneinander abhängen. **Vereinfachtes Lernmodell, keine Vorhersage:** Prozentwerte und Verbindungsstärken sind für das Lernen gewählt, nicht gemessen.
+**Was passiert mit der Wiese, wenn die Hummeln verschwinden?** Eine interaktive 3D-Welt im Browser, in der Kinder und Erwachsene ausprobieren, wie zehn Arten voneinander abhängen.
+
+![Die 3D-Wiese in der Kinderansicht](docs/bilder/kinderansicht.jpg)
+
+*In English: an interactive 3D meadow built with Three.js that shows how ten species depend on each other. Children solve small research tasks, change the weather and fly along with a bumblebee, a ladybird or a moth. It runs offline as a single HTML file. The interface is in German.*
+
+> **Vereinfachtes Lernmodell, keine Vorhersage.** Prozentwerte und die Stärke der Verbindungen sind für das Lernen gewählt, nicht gemessen. Echte Natur ist viel größer.
+
+## Was man machen kann
+
+- **Forscher-Aufträge lösen:** raten, was passiert, zuschauen und die Wiese wieder retten.
+- **„Wer braucht wen?“ spielen:** zwei Arten antippen. Stimmt das Paar, leuchtet ihre Verbindung in der 3D-Szene auf.
+- **Als Tier erleben:** mit Hummel, Marienkäfer oder Nachtfalter fliegen oder die Wiese mit den Augen eines Eichhörnchens sehen.
+- **Ins Wetter eingreifen:** Regen, Hitze, Kälte oder Spritzmittel. Bleibt der Regen aus, welkt die Wiese, und nach und nach verschwinden Arten.
+- **Sticker sammeln:** Das Forscherheft merkt sich, was schon geschafft ist.
+
+| Marienkäferflug | Hummelflug |
+|---|---|
+| ![Ein Marienkäfer sitzt auf einer Pflanze](docs/bilder/marienkaeferflug.jpg) | ![Eine Hummel fliegt über die Wiese zu einer Blüte](docs/bilder/hummelflug.jpg) |
 
 ## Zwei Ansichten
 
-- **Kinderansicht** (Start): Altersstufe wählen, Tiere antippen, Wetter ändern und Forscher-Aufträge lösen, bei „Wer braucht wen?“ Verbindungen finden und Sticker im Forscherheft sammeln. „Als Tier erleben“ lässt Kinder hinter Hummel, Marienkäfer und Nachtfalter herfliegen: Blüte oder Blattlaus antippen, sonst fliegt das Tier selbst weiter. Gesichter statt Prozentwerten, große Knöpfe für Finger und Maus, auf Wunsch mit Vorlesen. Vorgelesen wird nur mit einer deutschen Stimme, die auf dem Gerät liegt; ohne sie fehlt der Knopf.
-- **Profi-Ansicht** (oben rechts): alle Werte, Regler, Experimente und das Ereignis-Log.
+**Kinderansicht:** Damit startet die App. Zur Wahl stehen drei Altersstufen (4–6, 7–9 und 10–13 Jahre), an die sich Texte und Schwierigkeit anpassen. Gesichter zeigen, wie es den Arten geht. Die großen Knöpfe sind für Finger und Maus gedacht, und Texte lassen sich vorlesen, wenn auf dem Gerät eine deutsche Stimme installiert ist.
 
-Altersstufe, Ansicht und Sticker merkt sich nur der Browser, ohne Namen und ohne Übertragung.
+**Profi-Ansicht:** Alle Bestände in Prozent, Regler für Temperatur, Feuchtigkeit, Pestizide und Störungen, dazu fertige Experimente. Das Ereignis-Log nennt den Grund, wenn eine Art leidet.
+
+![Profi-Ansicht nach dem Verschwinden der Hummeln](docs/bilder/profi-ansicht.jpg)
+
+## Die zehn Arten
+
+| Gruppe | Arten | Aufgabe im Netz |
+|---|---|---|
+| Pflanzen | Wiesenblumen, Eichen | Nahrung und Wohnraum |
+| Bestäuber | Erdhummeln, Nachtfalter | tragen Pollen, am Tag und in der Nacht |
+| Insekten | Blattläuse, Marienkäfer | Pflanzensauger und ihre Jäger |
+| Zersetzer | Regenwürmer, Pilze | machen aus Laub und Holz wieder Nährstoffe |
+| Vögel | Kohlmeisen | begrenzen Raupen |
+| Fledermäuse | Zwergfledermäuse | jagen nachts Insekten |
 
 ## Starten
 
+Benötigt [Node.js](https://nodejs.org) 22 (ab 22.12) oder 24 und einen aktuellen Browser mit WebGL 2.
+
 ```sh
+git clone https://github.com/MatrixWeber/netzwerk-des-lebens.git
+cd netzwerk-des-lebens
 npm install
-npm run build   # erzeugt dist/index.html: per Doppelklick öffnen, läuft offline
-npm run dev     # Entwicklung auf http://127.0.0.1:8099
-npm test        # Gleichgewicht, Kettenreaktionen, Eingriffe
+npm run build
 ```
 
-Benötigt einen aktuellen Browser mit WebGL 2. Auf schwacher Grafik verringert die App von selbst zuerst die Kantenglättung und erst bei starkem Ruckeln die Auflösung der 3D-Ansicht.
+Danach `dist/index.html` per Doppelklick öffnen. Die Datei enthält alles und läuft ohne Server und Internet.
 
-## Aufbau
+Für die Entwicklung:
+
+```sh
+npm run dev     # http://127.0.0.1:8099
+npm test        # Gleichgewicht, Kettenreaktionen, Aufträge und Flugbahnen
+```
+
+## Datenschutz
+
+Es gibt kein Konto, keine Werbung und keine Datenübertragung. Altersstufe, Ansicht und Sticker speichert nur der eigene Browser, ohne Namen. Vorgelesen wird nur mit Stimmen, die auf dem Gerät selbst liegen.
+
+## Technik
+
+Gebaut mit [Three.js](https://threejs.org) und Vite. Die Simulation rechnet mit einem Bestand je Art und ohne Zufall, damit sich jede Kettenreaktion erklären lässt. Tiere, Pflanzen und Texturen entstehen vollständig im Code, es gibt keine fremden Modelle oder Bilder. Auf schwacher Grafik verringert die App von selbst zuerst die Kantenglättung und erst bei starkem Ruckeln die Auflösung.
+
+<details>
+<summary>Aufbau des Quellcodes</summary>
 
 - `src/arten.js`: Arten, Verbindungen, Umweltregler und Experimente. Texte und Stärken hier ändern, danach `npm test`.
 - `src/modell.js`: Simulation und Ereignisse, ohne Browser lauffähig
@@ -38,4 +86,10 @@ Benötigt einen aktuellen Browser mit WebGL 2. Auf schwacher Grafik verringert d
 - `src/vorlesen.js`: Sprachausgabe
 - `src/main.js`: Profi-Ansicht, Zeit und Anbindung
 
-Begriffe stehen in [GLOSSARY.md](GLOSSARY.md), die wichtigste Entscheidung in [ADR 0001](docs/adr/0001-bestaende-statt-individuen.md).
+</details>
+
+Die Begriffe des Projekts stehen im [Glossar](GLOSSARY.md), die wichtigste Entscheidung in [ADR 0001](docs/adr/0001-bestaende-statt-individuen.md).
+
+## Dank
+
+Die Idee zur Eichhörnchen-Perspektive stammt von [Squirrel View](https://github.com/Zambrini/squirrel-view-opus-5-6), der Code hier ist eigenständig. Schriften: Young Serif und Alegreya Sans (SIL Open Font License).
