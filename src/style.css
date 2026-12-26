@@ -143,7 +143,7 @@ legend { padding: 0; margin-bottom: 5px; font-size: 16px; }
 #experimente { display: grid; gap: 4px; align-content: start; }
 #experimente button { padding-block: 2px; text-align: left; }
 
-.faehrt :is(header, #marken, #links, #karte, #pult) { visibility: hidden; pointer-events: none; }
+.faehrt :is(header, #marken, #links, #karte, #pult, #kinder, #kinder *) { visibility: hidden; pointer-events: none; }
 .faehrt #marken * { visibility: hidden !important; }
 #fahrt { position: fixed; inset: 0; z-index: 5; overflow: hidden; background: radial-gradient(ellipse at center, transparent 55%, rgb(20 12 8 / 55%) 100%); }
 .lid { position: absolute; left: -15%; right: -15%; height: 75%; background: #1a100b; box-shadow: 0 0 40px 24px #1a100b; }
@@ -279,6 +279,21 @@ body:not(.kinder-an) .nur-kinder, .kinder-an :is(.nur-profi, #links, #pult, #kar
 .heft .fehlt { border: 3px dashed var(--tinte); background: none; box-shadow: none; opacity: 0.45; }
 #tafel .leise { min-height: 48px; margin-top: 12px; text-decoration: underline; }
 .unsichtbar { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.liste small { display: block; font-size: 15px; font-weight: 400; }
+.liste button:disabled { opacity: 0.6; background: none; box-shadow: inset 0 0 0 2px var(--papier-dunkel); }
+
+.insekt .lid { display: none; }
+#flug-text { position: absolute; top: 24px; left: 50%; translate: -50%; width: max-content; max-width: min(620px, calc(100vw - 24px)); margin: 0; padding: 14px 24px; border-radius: 26px 34px 24px 32px / 32px 24px 34px 26px; background: var(--papier); font-size: 23px; font-weight: 700; text-align: center; text-wrap: balance; box-shadow: 0 10px 30px rgb(25 20 40 / 45%); }
+#flug-text:empty { display: none; }
+#flug-ziele button { position: absolute; left: -38px; top: -38px; display: grid; place-items: center; width: 76px; height: 76px; border: 4px solid #fffaf0; border-radius: 50%; background: rgb(243 180 58 / 35%); color: #fffaf0; animation: locken 1.6s ease-in-out infinite; }
+#flug-ziele button:hover { background: #f3b43a; color: var(--tinte); }
+/* Das gewählte Ziel liegt genau hinter dem Tier, deshalb nur ein Ring */
+#flug-ziele [aria-pressed='true'] { border-color: #f3b43a; background: none; pointer-events: none; }
+#flug-ziele [aria-pressed='true'] .symbol { display: none; }
+#flug-ziele .symbol { width: 34px; height: 34px; filter: drop-shadow(0 1px 3px rgb(30 20 10 / 60%)); }
+@keyframes locken { 50% { scale: 1.1; } }
+.kinder-an #fahrt-beenden { min-height: 56px; padding-inline: 22px; border-radius: 20px 26px 18px 28px / 26px 18px 28px 20px; font-size: 19px; }
 
 .gesicht { flex: none; width: 54px; height: 54px; color: var(--z); }
 .kopf-rund { fill: var(--z); }

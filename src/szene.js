@@ -11,6 +11,7 @@ import { baueFahrt, BAU, DAUER, zurWiese } from './fahrt.js';
 import { kargheit } from './modell.js';
 import { gestalt, laubTextur, zufall } from './gestalten.js';
 import { baueStimmung } from './stimmung.js';
+import { baueInsektenflug } from './insektenflug.js';
 import { baueRegen } from './regen.js';
 
 const RADIUS = 26;
@@ -21,6 +22,8 @@ const HEIMATBAUM = 4;
 const HALME = 36000;
 // Zusätzliche Halme entlang der Kamerafahrt, nur während der Fahrt sichtbar
 const HALME_NAH = 16000;
+// Bleiben beim Nachtfalterflug unsichtbar
+const TAGAKTIV = ['hummel', 'kohlmeise', 'marienkaefer'];
 const OBEN = new THREE.Vector3(0, 1, 0);
 const SONNE = new THREE.Vector3(-0.76, 0.46, -0.3).normalize();
 
@@ -258,7 +261,7 @@ function baueInsel()
 function artMaterial(id, d, laub)
 {
     const uniforms = { uZeit: { value: 0 }, uBlass: { value: 0 }, uDurst: { value: 0 }, uKahl: { value: 0 }, uLaub: { value: laub }, uSonne: { value: SONNE } };
-    const material = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: id === 'hummel' });
+    const material = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: id === 'hummel' || id === 'kaeferflug' });
     const tief = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
     const nr = 'float(gl_InstanceID)';
     const bewegung = {
@@ -592,6 +595,7 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
     szene.add(kamera);
     const habicht = artMaterial('habicht', { art: 'flug', schlag: 11, ausschlag: 0.55 }, laub);
     const begleiter = baueBegleiter(szene, kamera, habicht);
+    const insekten = baueInsektenflug(szene, kamera, gruppen, artMaterial('kaeferflug', { art: 'flug', schlag: 60, ausschlag: 0.7 }, laub));
     const schauer = baueRegen();
     szene.add(schauer);
 
@@ -729,8 +733,9 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
                 if (p.kipp) { o.rotation.order = 'YXZ'; o.rotation.z = p.kipp; }
             }
             // Aus der Nähe wären die vergrößerten Tiere so groß wie das Eichhörnchen selbst.
-            const klein = fahrt && (d.art === 'flug' || d.art === 'krabbel') ? 0.4 : 1;
-            const rest = p.stirbt ? stirb(p, d, i) : THREE.MathUtils.smoothstep(p.leben, 0, 1);
+            // Beim Tierflug bleibt zusätzlich der Blick auf das eigene Insekt frei.
+            const klein = fahrt && (d.art === 'flug' || d.art === 'krabbel') ? 0.4 * (fahrt.insekt ? THREE.MathUtils.smoothstep(o.position.distanceTo(kamera.position), 3, 5) : 1) : 1;
+            const rest = p.versteckt ? 0 : p.stirbt ? stirb(p, d, i) : THREE.MathUtils.smoothstep(p.leben, 0, 1);
             o.scale.setScalar(Math.max(1e-4, p.groesse * klein * rest));
             o.updateMatrix();
             mesh.setMatrixAt(i, o.matrix);
@@ -810,10 +815,11 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
     const eichen = gruppen.find((g) => g.id === 'eiche');
     const fahrtMoeglich = () => eichen.gezeigt * eichen.d.anzahl >= HEIMATBAUM + 1;
 
-    function beendeFahrt()
+    function beendeFahrt(fertig = false)
     {
         if (!fahrt) return;
-        const { vorher, beiEnde } = fahrt;
+        const { vorher, beiEnde, insekt } = fahrt;
+        const geschafft = insekt ? insekten.beende() && fertig : fertig;
         fahrt = null;
         kamera.position.copy(vorher.position);
         aufloesung = vorher.aufloesung;
@@ -822,13 +828,19 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
         begleiter.zeige(null);
         insel.uniforms.uEichel.value.set(999, 999);
         groesse();
-        beiEnde();
+        beiEnde(geschafft);
     }
 
     function fahre(dt, ruhig)
     {
+        if (fahrt.insekt)
+        {
+            if (insekten.bewege(dt, ruhig, breite, hoehe)) beendeFahrt(true);
+            return;
+        }
         fahrt.zeit += dt;
-        if (fahrt.zeit >= DAUER || !fahrtMoeglich()) return beendeFahrt();
+        if (fahrt.zeit >= DAUER) return beendeFahrt(true);
+        if (!fahrtMoeglich()) return beendeFahrt();
         const pose = fahrt.bahn(fahrt.zeit, ruhig);
         const { auge, blick, rollen, lid } = pose;
         kamera.position.set(...auge);
@@ -856,6 +868,14 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
         },
         fahrtMoeglich,
         beendeFahrt,
+        starteFlug(art, knopfplatz, melde, beiEnde)
+        {
+            if (fahrt) return;
+            fahrt = { insekt: true, beiEnde, vorher: { position: kamera.position.clone(), aufloesung, samples: composer.renderTarget2.samples } };
+            steuerung.enabled = false;
+            insekten.starte(art, bodenhoehe, knopfplatz, melde);
+            groesse();
+        },
         starteFahrt(lider, beiEnde)
         {
             if (fahrt || !fahrtMoeglich()) return;
@@ -910,13 +930,16 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
             const nass = Math.min(1, modell.regler.feuchtigkeit / 45) * (1 - 0.35 * durst);
             regen += (modell.regen - regen) * (1 - Math.exp(-dt * 1.5));
             schauer.zeichne(regen, bewegung, fahrt && kamera.position, ruhig);
-            stimmung.zeichne(ruhig ? 0 : bewegung, regen, durst, gruppen[0].gezeigt, !fahrt);
-            sonne.intensity = 4.6 - 2.9 * regen;
-            szene.fog.color.setRGB(0.39 - 0.23 * regen, 0.17 - 0.03 * regen, 0.145 + 0.03 * regen);
+            const nacht = insekten.nacht ? 1 : 0;
+            for (const g of gruppen) if (TAGAKTIV.includes(g.id)) g.mesh.visible = !nacht;
+            stimmung.zeichne(ruhig ? 0 : bewegung, Math.max(regen, 0.75 * nacht), durst, gruppen[0].gezeigt, !fahrt);
+            sonne.color.set(nacht ? '#8fa8ff' : '#ffb577');
+            sonne.intensity = (4.6 - 2.9 * regen) * (1 - 0.78 * nacht);
+            szene.fog.color.setRGB(0.39 - 0.23 * regen, 0.17 - 0.03 * regen, 0.145 + 0.03 * regen).multiplyScalar(1 - 0.75 * nacht);
             szene.fog.near = 55 - 10 * regen;
             szene.fog.far = 190 - 35 * regen;
-            szene.backgroundIntensity = 1 - 0.62 * regen;
-            szene.environmentIntensity = 0.85 - 0.25 * regen;
+            szene.backgroundIntensity = (1 - 0.62 * regen) * (1 - 0.78 * nacht);
+            szene.environmentIntensity = (0.85 - 0.25 * regen) * (1 - 0.35 * nacht);
             insel.boden.material.roughness = 0.95 - 0.45 * regen;
             insel.boden.material.color.lerp(feucht.setRGB(1.75 - 0.75 * nass, 1.2 - 0.2 * nass, 0.8 + 0.2 * nass).multiplyScalar(1 - 0.35 * regen), 1 - Math.exp(-dt * 2));
             insel.gras.material.color.copy(insel.boden.material.color);

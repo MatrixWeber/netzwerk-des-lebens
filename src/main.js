@@ -231,7 +231,7 @@ document.addEventListener('click', (e) => {
         aktualisiere();
         if (knopf.disabled) $('karte').querySelector('[data-eingriff]:enabled').focus();
     }
-    else if (knopf.id === 'eichhoernchen') starteFahrt();
+    else if (knopf.id === 'eichhoernchen') starteFahrt('eichhoernchen', null, () => $('eichhoernchen').focus());
     else if (knopf.id === 'fahrt-beenden') szene.beendeFahrt();
     else if (knopf.id === 'schliessen') schliesseKarte();
     else if (knopf.id === 'zuruecksetzen')
@@ -242,14 +242,17 @@ document.addEventListener('click', (e) => {
     else if (knopf.id === 'modell-hinweis') $('hinweis').showModal();
 });
 
-function starteFahrt()
+function starteFahrt(art, melde, beiEnde)
 {
+    const ende = (fertig) => {
+        zeigeFahrt(false);
+        beiEnde(fertig);
+    };
     zeigeFahrt(true);
     $('fahrt-beenden').focus();
-    szene.starteFahrt($('fahrt'), () => {
-        zeigeFahrt(false);
-        $('eichhoernchen').focus();
-    });
+    $('fahrt').classList.toggle('insekt', art !== 'eichhoernchen');
+    if (art === 'eichhoernchen') szene.starteFahrt($('fahrt'), ende);
+    else szene.starteFlug(art, $('flug-ziele'), melde, ende);
 }
 
 function zeigeFahrt(an)
@@ -297,7 +300,7 @@ catch (fehler)
 }
 window.addEventListener('resize', passeAnsichtAn);
 setzeTempo(1);
-kinder = baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuStart, passeAnsichtAn, setzeText });
+kinder = baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuStart, passeAnsichtAn, setzeText, starteFahrt: szene && starteFahrt, fahrtMoeglich: () => szene.fahrtMoeglich() });
 passeAnsichtAn();
 zeigeRegler();
 aktualisiere();

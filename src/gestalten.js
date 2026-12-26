@@ -294,13 +294,18 @@ function falter()
     ];
 }
 
-function blattlaus()
+function ranke()
 {
-    const teile = [
+    return [
         teil(strich([0, 0, 0], [0.05, 0.5, 0], 0.035, 0.028), '#547a32'),
         teil(strich([0.05, 0.5, 0], [0, 1, 0.02], 0.028, 0.012), '#648c3a'),
         ...[[0.3, 0.2, 0.55], [0.44, 2.7, 0.5], [0.62, 1.4, 0.42], [0.76, 4.4, 0.36], [0.95, 0.6, 0.22]].map(([y, a, l]) => teil(blatt(l, l * 0.26, { hoch: 0.12, n: 6 }), (x, _, z) => (Math.abs(z) < 0.01 ? '#8bab55' : '#517f31'), { pos: [0.02, y, 0], dreh: [0, a, 0.35], rau: 0.55 })),
     ];
+}
+
+function blattlaus()
+{
+    const teile = ranke();
     const laus = leib([[-0.1, 0.01, 0.01, 0], [-0.05, 0.05, 0.05, 0.01], [0.02, 0.045, 0.045, 0], [0.09, 0.02, 0.02, -0.01], [0.1, 0.005, 0.005, -0.01]], { seg: 6, fein: 5 });
     for (const [x, y, z, a] of [[0.09, 0.53, 0.03, 0.4], [-0.03, 0.62, 0.05, 2], [0.09, 0.7, -0.02, 1.2], [-0.04, 0.8, 0.02, 3], [0.05, 0.86, 0.05, 5], [0.24, 0.54, -0.06, 1.7], [0.33, 0.55, -0.08, 0.6], [-0.22, 0.65, -0.1, 4.2], [0.05, 0.45, 0.06, 2.6]])
     {
@@ -309,16 +314,39 @@ function blattlaus()
     return teile;
 }
 
+function kaeferpanzer(x, y, z)
+{
+    if (Math.abs(x) < 0.008) return '#3a0f0a';
+    return [[0.13, 0.1], [0.17, -0.1], [0.08, -0.2], [0, 0.17]].some(([a, b]) => Math.hypot(Math.abs(x) - a, z - b) < 0.05) ? '#15100e' : '#cf2413';
+}
+
 function marienkaefer()
 {
-    const punkte = [[0.13, 0.1], [0.17, -0.1], [0.08, -0.2], [0, 0.17]];
-    const panzer = (x, y, z) => {
-        if (Math.abs(x) < 0.008) return '#3a0f0a';
-        return punkte.some(([a, b]) => Math.hypot(Math.abs(x) - a, z - b) < 0.05) ? '#15100e' : '#cf2413';
-    };
     return [
-        teil(new THREE.SphereGeometry(0.27, 40, 18, 0, Math.PI * 2, 0, Math.PI * 0.56), panzer, { skal: [1, 0.78, 1.12], pos: [0, 0.03, -0.02], rau: 0.16 }),
-        teil(kugel(0.24, 12), '#15100e', { skal: [1, 0.25, 1.1], pos: [0, 0.02, 0] }),
+        teil(new THREE.SphereGeometry(0.27, 40, 18, 0, Math.PI * 2, 0, Math.PI * 0.56), kaeferpanzer, { skal: [1, 0.78, 1.12], pos: [0, 0.03, -0.02], rau: 0.16 }),
+        ...kaeferleib(0.25),
+    ];
+}
+
+// Im Flug stehen die roten Deckflügel offen, darunter schlagen die durchsichtigen Hinterflügel.
+function kaeferflug()
+{
+    const gelenk = 0.24;
+    return [
+        ...kaeferleib(0.6),
+        ...beide((s) => [teil(
+            new THREE.SphereGeometry(0.27, 22, 18, s * Math.PI / 2, Math.PI, 0, Math.PI * 0.56).translate(0, 0, -gelenk),
+            (x, y, z) => kaeferpanzer(x, y, z + gelenk),
+            { skal: [1, 0.78, 1.12], pos: [s * 0.05, 0.08, 0.22], dreh: [0.55, -s * 1.05, 0], rau: 0.16 },
+        )]),
+        ...fluegelpaar([[0.05, 0.12, 0.02], [0.3, 0.12, -0.12], [0.6, 0.04, -0.22], [0.8, -0.08, -0.16]], '#e6dccb', { y: 0.13, woelb: 0.02, alpha: 0.45, rau: 0.15 }),
+    ];
+}
+
+function kaeferleib(hoch)
+{
+    return [
+        teil(kugel(0.24, 12), '#15100e', { skal: [1, hoch, 1.1], pos: [0, 0.02, 0] }),
         teil(kugel(0.15, 14), (x, y, z) => (Math.abs(x) > 0.08 && z > 0 && y > 0 ? '#f2ead8' : '#15100e'), { pos: [0, 0.06, 0.26], skal: [1.1, 0.75, 0.7], rau: 0.2 }),
         teil(kugel(0.075, 10), '#15100e', { pos: [0, 0.04, 0.38], rau: 0.25 }),
         ...beide((s) => [
@@ -498,7 +526,7 @@ function habicht()
 
 export function gestalt(id)
 {
-    const bauen = { blumen: blume, eiche, hummel, falter, blattlaus, marienkaefer, regenwurm, pilze: pilz, kohlmeise, fledermaus, pfote, eichel, vorrat, habicht };
+    const bauen = { blumen: blume, eiche, hummel, falter, blattlaus, marienkaefer, regenwurm, pilze: pilz, kohlmeise, fledermaus, pfote, eichel, vorrat, habicht, ranke, kaeferflug };
     return mergeVertices(mergeGeometries(bauen[id]()));
 }
 

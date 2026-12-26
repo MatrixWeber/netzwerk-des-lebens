@@ -1,6 +1,6 @@
 import { ARTEN, VERBINDUNGEN } from './arten.js';
 import { Auftrag, AUFTRAEGE, auftraegeFuer, HILFEN, SPRITZEN } from './auftraege.js';
-import { befinden, fuerStufe, hilfeZwischen, KINDERART, KINDERVERBINDUNG, STUFEN } from './kindertexte.js';
+import { befinden, FLUEGE, fuerStufe, hilfeZwischen, KINDERART, KINDERVERBINDUNG, STUFEN } from './kindertexte.js';
 import { gesicht, symbol } from './symbole.js';
 import { baueVorlesen } from './vorlesen.js';
 
@@ -25,7 +25,7 @@ function lade()
     };
 }
 
-export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuStart, passeAnsichtAn, setzeText })
+export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuStart, passeAnsichtAn, setzeText, starteFahrt, fahrtMoeglich })
 {
     const stand = lade();
     let stufe = stand.stufe ?? 'mittel';
@@ -47,7 +47,7 @@ export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuSta
 
     const knopf = (daten, bild, name, klasse = '') => `<button type="button" class="${klasse}" ${daten}>${symbol(bild)}<span>${name}</span></button>`;
 
-    $('spiele').innerHTML = knopf('data-kind="auftraege"', 'lupe', 'Forscher-Aufträge') + knopf('data-kind="paare"', 'paar', 'Wer braucht wen?') + knopf('data-kind="heft"', 'buch', 'Forscherheft');
+    $('spiele').innerHTML = knopf('data-kind="auftraege"', 'lupe', 'Forscher-Aufträge') + knopf('data-kind="paare"', 'paar', 'Wer braucht wen?') + (starteFahrt ? knopf('data-kind="tiere"', 'hummel', 'Als Tier erleben') : '') + knopf('data-kind="heft"', 'buch', 'Forscherheft');
     $('werkzeuge').innerHTML = `
         ${knopf('data-kind="regen"', 'regen', 'Regen')}
         <div class="waerme" role="group" aria-label="Wärme">${WAERME.map(([grad, bild, name]) => knopf(`data-grad="${grad}"`, bild, name)).join('')}</div>
@@ -88,11 +88,16 @@ export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuSta
         $('ruf').innerHTML = '';
     }
 
+    let regenpause = false;
+
     function raeumeAuf()
     {
         stille();
         if (auftrag) { auftrag = null; modell.zuruecksetzen(); neuStart(1); }
         if (paare) markiere(null);
+        // Der Regen pausiert nur bis zum Abflug, sonst vertrocknet danach die Wiese.
+        if (regenpause && modell.regenModus === 'aus') modell.setzeRegen('auto');
+        regenpause = false;
         karte = paare = null;
         ansicht.hervor = new Set();
         ansicht.steht = false;
@@ -225,12 +230,70 @@ export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuSta
         else if (liestVor()) vorleser.sprich(satz);
     }
 
+    // Warum ein Tier gerade nicht zu erleben ist
+    function hindernis(id)
+    {
+        if (id === 'eichhoernchen') return fahrtMoeglich() ? '' : 'Ohne Eichen kein Eichhörnchen';
+        if (modell.bestand[id] === 0) return `Hier gibt es keine ${wer(id)} mehr`;
+        return modell.regen > 0.1 ? 'Fliegt nicht bei Regen' : '';
+    }
+
+    function zeigeTiere()
+    {
+        beginne();
+        zeigeTafel({
+            titel: 'Als Tier erleben', bild: 'hummel', saetze: 'Welches Tier möchtest du sein?',
+            inhalt: `<div class="liste">${Object.entries(FLUEGE).map(([id, { name }]) => `<button type="button" data-tier="${id}">${symbol(id)}<span>${name}<small></small></span></button>`).join('')}</div>${knopf('data-kind="trocken" hidden', 'sonne', 'Regen anhalten', 'gross gut')}`,
+        });
+        zeigeHindernisse();
+    }
+
+    function zeigeHindernisse()
+    {
+        for (const k of $('tafel').querySelectorAll('[data-tier]'))
+        {
+            const grund = hindernis(k.dataset.tier);
+            k.disabled = Boolean(grund);
+            setzeText(k.querySelector('small'), grund);
+        }
+        const trocken = $('tafel').querySelector('[data-kind="trocken"]');
+        if (trocken) trocken.hidden = modell.regen <= 0.1;
+    }
+
+    function erlebe(id)
+    {
+        const flug = FLUEGE[id];
+        beginne();
+        $('tafel').hidden = true;
+        ansicht.steht = id !== 'eichhoernchen';
+        const sage = (satz) => {
+            setzeText($('flug-text'), satz);
+            if (liestVor() && satz) vorleser.sprich(satz);
+        };
+        let gefunden = true;
+        sage('');
+        starteFahrt(id, (was, n) => {
+            if (was === 'leer') gefunden = false;
+            sage(was === 'besucht' ? flug.besuch[n - 1] : flug[was]);
+        }, (fertig) => {
+            if (!fertig && gefunden) return zeigeTiere();
+            raeumeAuf();
+            if (fertig) vergib(`tier:${id}`);
+            zeigeTafel({
+                titel: fertig ? 'Geschafft!' : 'Hungrig geblieben', bild: id,
+                saetze: fertig ? text(flug.lernen) : `Hier fehlen ${wer(flug.ziel)}. Hol sie zurück und flieg noch einmal!`,
+                inhalt: `${fertig ? `<div class="sticker neu">${symbol(id)}</div>` : ''}${knopf('data-kind="tiere"', 'hummel', 'Noch ein Tier', 'gross gut')}`,
+            });
+        });
+    }
+
     function zeigeHeft()
     {
         beginne();
         const alle = [
             ...AUFTRAEGE.filter((a) => a.stufen.includes(stufe) || stand.sticker.includes(`auftrag:${a.id}`)).map((a) => [`auftrag:${a.id}`, a.art, a.titel]),
             ['paare', 'paar', 'Wer braucht wen?'],
+            ...Object.entries(FLUEGE).map(([id, { name }]) => [`tier:${id}`, id, name]),
         ];
         const hat = alle.filter(([id]) => stand.sticker.includes(id)).length;
         zeigeTafel({
@@ -326,6 +389,7 @@ export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuSta
             if (marken[id].getAttribute('aria-label') !== name) marken[id].setAttribute('aria-label', name);
         }
         if (karte) zeigeBefinden();
+        zeigeHindernisse();
         if (rufBis && performance.now() > rufBis) stille();
         if (auftrag?.pruefe()) zeigePhase();
     }
@@ -335,6 +399,8 @@ export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuSta
         zu: schliesse,
         paare: starteVerbinden,
         heft: zeigeHeft,
+        tiere: zeigeTiere,
+        trocken: () => { regenpause = true; modell.setzeRegen('aus'); },
         leeren: leereHeft,
         weiter: () => { auftrag.weiter(); zeigePhase(); },
         weg: () => { modell.entfernen(karte); $('tafel-titel').focus(); },
@@ -353,11 +419,12 @@ export function baueKinder({ modell, ansicht, marken, waehle, setzeTempo, neuSta
     document.addEventListener('click', (e) => {
         const k = e.target.closest('button');
         if (!k) return;
-        const { kind, stufe: neu, grad, auftrag: id, hilfe, paar } = k.dataset;
+        const { kind, stufe: neu, grad, auftrag: id, hilfe, paar, tier } = k.dataset;
         if (kind) taten[kind]();
         else if (grad) modell.setzeRegler('temperatur', Number(grad), true);
         else if (id) starteAuftrag(id);
         else if (paar) tippePaar(paar);
+        else if (tier) erlebe(tier);
         else if (hilfe) { auftrag.hilf(hilfe); zeigePhase(); }
         else if (neu)
         {

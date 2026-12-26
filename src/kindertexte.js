@@ -78,3 +78,30 @@ export function befinden(modell, id)
 export const hilfeZwischen = (a, b) => VERBINDUNGEN
     .filter((v) => v.typ === 'foerdert' && ((v.von === a && v.zu === b) || (v.von === b && v.zu === a)))
     .map((v) => `${v.von}>${v.zu}`);
+
+// besuch: ein Satz je erreichtem Ziel. lernen: Satzliste für das Ende.
+export const FLUEGE = {
+    hummel: {
+        name: 'Hummelflug', ziel: 'blumen', zielname: 'Blüte', start: 'Ich habe Hunger! Tippe auf eine Blüte.',
+        besuch: ['Mmh, Nektar! Und Pollen klebt an meinen Beinen.', 'Etwas Pollen fällt ab. Jetzt kann diese Blume Samen bilden.', 'Schau, meine Beine werden ganz gelb vom Pollen!', 'Von Blüte zu Blüte trage ich den Pollen weiter.', 'Ich bin satt, und die Blumen sind bestäubt.'],
+        leer: 'Keine Blüte weit und breit. Ich bleibe hungrig.',
+        lernen: ['Hummeln trinken Nektar und bringen dabei Pollen zu den Blumen.', 'So entstehen Samen, aus denen neue Blumen wachsen.', 'Einen Teil vom Pollen tragen sie als Futter ins Nest.'],
+    },
+    marienkaefer: {
+        name: 'Marienkäferflug', ziel: 'blattlaus', zielname: 'Pflanze mit Blattläusen', start: 'Ich suche Blattläuse! Tippe auf eine Pflanze.',
+        besuch: ['Lecker, Blattläuse! Diese Pflanze ist sie los.', 'Hier saßen auch welche. Jetzt nicht mehr!', 'Die Pflanze behält ihren Saft und kann besser wachsen.', 'Ich fresse jeden Tag viele Blattläuse.', 'Ich bin satt, und die Pflanzen atmen auf.'],
+        leer: 'Keine einzige Blattlaus. Ich bleibe hungrig.',
+        lernen: ['Marienkäfer fressen Blattläuse und schützen so die Pflanzen.', 'Zum Fliegen klappen sie die roten Deckflügel auf.', 'Ganz ohne Blattläuse hätten sie nichts zu fressen.'],
+    },
+    falter: {
+        name: 'Nachtfalterflug', ziel: 'blumen', zielname: 'Blüte', nacht: true, start: 'Es wird dunkel. Tippe auf eine Blüte!',
+        besuch: ['Im Dunkeln finde ich die Blüten am Duft.', 'Auch nachts kommt so Pollen von Blume zu Blume.', 'Mein langer Rüssel reicht tief in die Blüte.', 'Am Tag schlafe ich gut versteckt.', 'Ich bin satt. Gute Nacht!'],
+        fledermaus: 'Achtung, eine Fledermaus! Schnell ausweichen.',
+        leer: 'Keine Blüte in der Dunkelheit. Ich bleibe hungrig.',
+        lernen: ['Nachtfalter besuchen Blumen, wenn die Hummeln schlafen.', 'Fledermäuse jagen sie, denn Falter sind ihr wichtigstes Futter.', 'Viel Licht in der Nacht verwirrt die Falter.'],
+    },
+    eichhoernchen: {
+        name: 'Eichhörnchen-Lauf',
+        lernen: ['Eichhörnchen sammeln Eicheln als Vorrat.', 'Viele vergraben sie einzeln in der Erde.', 'Aus vergessenen Eicheln können neue Eichen wachsen.'],
+    },
+};

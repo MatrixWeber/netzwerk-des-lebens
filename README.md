@@ -4,7 +4,7 @@ Interaktive 3D-Wiese, die zeigt, wie zehn Arten voneinander abhängen. **Vereinf
 
 ## Zwei Ansichten
 
-- **Kinderansicht** (Start): Altersstufe wählen, Tiere antippen, Wetter ändern und Forscher-Aufträge lösen, bei „Wer braucht wen?“ Verbindungen finden und Sticker im Forscherheft sammeln. Gesichter statt Prozentwerten, große Knöpfe für Finger und Maus, auf Wunsch mit Vorlesen. Vorgelesen wird nur mit einer deutschen Stimme, die auf dem Gerät liegt; ohne sie fehlt der Knopf.
+- **Kinderansicht** (Start): Altersstufe wählen, Tiere antippen, Wetter ändern und Forscher-Aufträge lösen, bei „Wer braucht wen?“ Verbindungen finden und Sticker im Forscherheft sammeln. „Als Tier erleben“ lässt Kinder hinter Hummel, Marienkäfer und Nachtfalter herfliegen: Blüte oder Blattlaus antippen, sonst fliegt das Tier selbst weiter. Gesichter statt Prozentwerten, große Knöpfe für Finger und Maus, auf Wunsch mit Vorlesen. Vorgelesen wird nur mit einer deutschen Stimme, die auf dem Gerät liegt; ohne sie fehlt der Knopf.
 - **Profi-Ansicht** (oben rechts): alle Werte, Regler, Experimente und das Ereignis-Log.
 
 Altersstufe, Ansicht und Sticker merkt sich nur der Browser, ohne Namen und ohne Übertragung.
@@ -27,6 +27,8 @@ Benötigt einen aktuellen Browser mit WebGL 2. Auf schwacher Grafik verringert d
 - `src/szene.js`: Licht, Himmel, Boden, Wind und Bewegung
 - `src/stimmung.js`: Wolkenmeer, Pollen und Farbstimmung, reine Zierde
 - `src/fahrt.js`: Kamerafahrt „Als Eichhörnchen erleben“ (Bahn, Geschichte, Blicksprünge, Blinzeln)
+- `src/flug.js`: Flugbahn der Insekten zu angetippten Zielen (ohne Browser testbar)
+- `src/insektenflug.js`: Tierflug in der Szene (Insekt, Zielknöpfe, Kamera, Fledermaus)
 - `src/eichhoernchen.js`: Pfoten, Eichel, Vorrat im Bau und Habicht während der Kamerafahrt
 - `src/regen.js`: regelmäßige Schauer, Länge je nach Feuchtigkeit, dazwischen welken Gras und Blumen; bleibt der Regen zu lange aus, verdursten die Arten
 - `src/gestalten.js`: Formen und Zeichnung der Arten, vollständig im Code erzeugt (keine fremden Modelle oder Bilder)

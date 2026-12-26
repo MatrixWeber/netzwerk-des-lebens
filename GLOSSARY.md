@@ -123,3 +123,7 @@ _Avoid_: Punkt, Pokal, Abzeichen
 **Forscherheft**:
 Die Sammlung aller **Sticker** auf einem Gerät, ohne Namen.
 _Avoid_: Profil, Rangliste, Konto
+
+**Tierflug**:
+Ein kurzer Flug hinter einer Hummel, einem Marienkäfer oder einem Nachtfalter her. Er zeigt, wofür das Tier da ist, und ändert keine Bestände.
+_Avoid_: Mission, Rundflug, Steuerung
