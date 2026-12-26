@@ -1,36 +1,65 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ARTEN, VERBINDUNGEN } from './arten.js';
-import { gestalt } from './gestalten.js';
+import { gestalt, laubTextur, zufall } from './gestalten.js';
 
 const RADIUS = 26;
 const TIEFE = 5;
 const IMPULS_DAUER = 5;
+const SONNE = new THREE.Vector3(-0.76, 0.46, -0.3).normalize();
 
 // anzahl: sichtbare Exemplare bei 100 %. ort: Mittelpunkt für Marke und Verbindungen.
 const DARSTELLUNG = {
     blumen: { anzahl: 460, ort: [2, 2.4, 13], art: 'pflanze', groesse: 1, klick: 16 },
     eiche: { anzahl: 26, ort: [-3, 9.4, -17], art: 'pflanze', groesse: 1.15, klick: 0 },
-    hummel: { anzahl: 44, ort: [-5, 4.4, 5], art: 'flug', groesse: 1.15, weite: 14, hoehe: 1.1, tempo: 0.5, schlag: 48, ausschlag: 0.5, klick: 24 },
-    falter: { anzahl: 40, ort: [17, 6, 8], art: 'flug', groesse: 1.05, weite: 12, hoehe: 2.2, tempo: 0.4, schlag: 13, ausschlag: 0.6, klick: 24 },
+    hummel: { anzahl: 44, ort: [-5, 4.4, 5], art: 'flug', groesse: 1.15, weite: 14, hoehe: 1.1, tempo: 0.3, schlag: 70, ausschlag: 0.75, klick: 24 },
+    falter: { anzahl: 40, ort: [17, 6, 8], art: 'flug', groesse: 1.05, weite: 12, hoehe: 2.2, tempo: 0.4, kreis: 3, schlag: 15, ausschlag: 0.95, klick: 24 },
     blattlaus: { anzahl: 110, ort: [-13, 2.4, 11], art: 'pflanze', groesse: 1.1, klick: 18 },
     marienkaefer: { anzahl: 46, ort: [-17, 3.2, 1], art: 'krabbel', groesse: 1, klick: 24 },
     regenwurm: { anzahl: 54, ort: [8, -1.8, 25.2], art: 'boden', groesse: 1.15, klick: 26 },
     pilze: { anzahl: 90, ort: [12, 2.4, -7], art: 'pflanze', groesse: 1.25, klick: 22 },
-    kohlmeise: { anzahl: 12, ort: [-13, 9, -8], art: 'flug', groesse: 1.25, weite: 11, hoehe: 7, tempo: 0.42, schlag: 15, ausschlag: 0.7, klick: 30 },
-    fledermaus: { anzahl: 12, ort: [10, 11.5, -10], art: 'flug', groesse: 1.35, weite: 12, hoehe: 9.5, tempo: 0.55, schlag: 11, ausschlag: 0.7, klick: 30 },
+    kohlmeise: { anzahl: 12, ort: [-13, 9, -8], art: 'flug', groesse: 1.25, weite: 9, hoehe: 8, tempo: 0.42, kreis: 8, schlag: 17, ausschlag: 0.8, klick: 30 },
+    fledermaus: { anzahl: 12, ort: [10, 11.5, -10], art: 'flug', groesse: 1.35, weite: 9, hoehe: 9.5, tempo: 0.5, kreis: 7, schlag: 12, ausschlag: 0.75, klick: 30 },
 };
-const BLUETEN = ['#ffffff', '#f58fb0', '#a98be8', '#ff7a59', '#fff0a8', '#86a9f5'];
+// Farben je Blütenform: Margerite, Mohn, Flockenblume
+const BLUETEN = [['#ffffff', '#fffaf0', '#f9dfe6'], ['#e2331c', '#d8281a', '#f0532a'], ['#8d63d6', '#a75fc9', '#5f7be0']];
 
-// Fester Startwert: Die Wiese sieht bei jedem Laden gleich aus.
-function zufall(a)
+const RAUSCHEN = `
+    float streu(vec3 p) { p = fract(p * 0.3183099 + vec3(0.1, 0.23, 0.37)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    float rauschen(vec3 p) {
+        vec3 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mix(streu(i), streu(i + vec3(1,0,0)), f.x), mix(streu(i + vec3(0,1,0)), streu(i + vec3(1,1,0)), f.x), f.y),
+                   mix(mix(streu(i + vec3(0,0,1)), streu(i + vec3(1,0,1)), f.x), mix(streu(i + vec3(0,1,1)), streu(i + vec3(1,1,1)), f.x), f.y), f.z);
+    }
+    float wolkig(vec3 p) { return rauschen(p) * 0.53 + rauschen(p * 2.1 + 3.1) * 0.29 + rauschen(p * 4.3 + 7.7) * 0.18; }
+`;
+// Böen ziehen als breite Wellen über die Wiese, dazu zittert jede Pflanze für sich.
+const WIND = `
+    uniform float uZeit;
+    vec3 wind(vec2 p) {
+        float boe = 0.5 + 0.5 * sin(dot(p, vec2(0.21, 0.12)) - uZeit * 1.25 + sin(p.y * 0.17 + uZeit * 0.31) * 1.4);
+        float zittern = sin(uZeit * 3.1 + p.x * 1.7 + p.y * 2.3) * 0.16;
+        return vec3(boe * 0.75 + zittern - 0.1, 0.0, boe * 0.3 + zittern * 0.6);
+    }
+    vec3 lokalerWind(mat4 m) { return wind(m[3].xz) * mat3(m) / dot(m[0].xyz, m[0].xyz); }
+`;
+// Blätter und Halme leuchten gegen die Sonne.
+const GEGENLICHT = `
+    uniform vec3 uSonne;
+    vec3 gegenlicht(vec3 farbe, vec3 blick) {
+        float g = max(dot(normalize(-blick), normalize((viewMatrix * vec4(uSonne, 0.0)).xyz)), 0.0);
+        return farbe * vec3(1.0, 0.8, 0.35) * (0.1 + 1.5 * g * g * g);
+    }
+`;
+
+function waldanteil(x, z)
 {
-    return () => {
-        a = (a + 0x6d2b79f5) | 0;
-        let t = Math.imul(a ^ (a >>> 15), 1 | a);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
+    return THREE.MathUtils.smoothstep(-z + Math.sin(x * 0.4) * 1.5, 6, 13);
 }
 
 function bodenhoehe(x, z)
@@ -38,102 +67,187 @@ function bodenhoehe(x, z)
     return Math.sin(x * 0.19) * 0.5 + Math.cos(z * 0.16 + x * 0.07) * 0.55 + Math.max(0, -z - 6) * 0.06;
 }
 
+function bodenMaterial(zeichnung, optionen)
+{
+    const material = new THREE.MeshStandardMaterial({ roughness: 0.95, ...optionen });
+    material.onBeforeCompile = (s) => {
+        s.vertexShader = `varying vec3 vOrt;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOrt = position;');
+        s.fragmentShader = `varying vec3 vOrt;\n${RAUSCHEN}\n${s.fragmentShader}`
+            .replace('#include <color_fragment>', `${zeichnung}\ndiffuseColor.rgb *= f;`)
+            .replace('#include <normal_fragment_maps>', `
+                float hier = rauschen(vOrt * 5.0);
+                vec3 hang = vec3(rauschen(vOrt * 5.0 + vec3(0.3, 0, 0)), rauschen(vOrt * 5.0 + vec3(0, 0.3, 0)), rauschen(vOrt * 5.0 + vec3(0, 0, 0.3))) - hier;
+                normal = normalize(normal - mat3(viewMatrix) * hang * 1.3);`);
+    };
+    material.customProgramCacheKey = () => zeichnung;
+    return material;
+}
+
 function baueInsel()
 {
     const gruppe = new THREE.Group();
     const r = zufall(3);
-    const ringe = 20;
-    const segmente = 72;
-    const punkt = (i, j) => {
-        const a = (j % segmente) / segmente * Math.PI * 2;
-        const d = i / ringe * RADIUS;
-        const x = Math.cos(a) * d;
-        const z = Math.sin(a) * d;
-        return [x, bodenhoehe(x, z), z];
-    };
-    const ecken = [];
-    const farben = [];
-    const c = new THREE.Color();
-    for (let i = 0; i < ringe; i++)
-    {
-        for (let j = 0; j < segmente; j++)
-        {
-            for (const dreieck of [[[i, j], [i + 1, j + 1], [i + 1, j]], [[i, j], [i, j + 1], [i + 1, j + 1]]])
-            {
-                c.setHSL(0.25 + r() * 0.025, 0.58, 0.3 + r() * 0.05);
-                for (const [a, b] of dreieck) { ecken.push(...punkt(a, b)); farben.push(c.r, c.g, c.b); }
-            }
-        }
-    }
-    const flaeche = new THREE.BufferGeometry();
-    flaeche.setAttribute('position', new THREE.Float32BufferAttribute(ecken, 3));
-    flaeche.setAttribute('color', new THREE.Float32BufferAttribute(farben, 3));
+    const segmente = 180;
+    const flaeche = new THREE.RingGeometry(0.001, RADIUS, segmente, 60).rotateX(-Math.PI / 2);
+    const p = flaeche.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setY(i, bodenhoehe(p.getX(i), p.getZ(i)));
     flaeche.computeVertexNormals();
-    const boden = new THREE.Mesh(flaeche, new THREE.MeshLambertMaterial({ vertexColors: true }));
+    const boden = new THREE.Mesh(flaeche, bodenMaterial(`
+        float grob = wolkig(vOrt * vec3(0.35)), fein = wolkig(vOrt * vec3(3.2));
+        float wald = smoothstep(6.0, 13.0, -vOrt.z + (grob - 0.5) * 9.0);
+        vec3 f = mix(vec3(0.045, 0.075, 0.018), vec3(0.10, 0.135, 0.032), grob);
+        f = mix(f, mix(vec3(0.05, 0.034, 0.018), vec3(0.15, 0.085, 0.035), fein), wald * 0.8);
+        f = mix(f, vec3(0.11, 0.075, 0.04), smoothstep(0.6, 0.75, grob) * 0.55) * (0.65 + 0.7 * fein);
+`));
     boden.receiveShadow = true;
     gruppe.add(boden);
 
-    const schichten = ['#5a7a33', '#4a3323', '#5c402b', '#76543a', '#8f6d4c'];
-    const tiefen = [0, 0.35, 1.5, 2.8, 4, TIEFE];
+    // Unter den Erdschichten läuft die Insel als Fels spitz zu.
+    const profil = [[0, 0], [0.12, 0], [0.4, 0.12], [1.5, 0.6], [2.8, 1.2], [4, 1.8], [TIEFE, 2.6], [6.2, 6], [7.6, 11.5], [8.8, 18], [9.6, RADIUS]];
     const seite = [];
-    const seitenfarben = [];
-    const rand = (k, j) => {
-        const a = (j % segmente) / segmente * Math.PI * 2;
-        const d = RADIUS - tiefen[k] * 0.45 - (k > 1 ? Math.sin(j * 2.3 + k) * 0.18 : 0);
-        return [Math.cos(a) * d, bodenhoehe(Math.cos(a) * RADIUS, Math.sin(a) * RADIUS) * (1 - tiefen[k] / TIEFE) - tiefen[k], Math.sin(a) * d];
-    };
-    for (let k = 0; k < schichten.length; k++)
+    const index = [];
+    for (let k = 0; k < profil.length; k++)
     {
+        const [t, ein] = profil[k];
         for (let j = 0; j < segmente; j++)
         {
-            c.set(schichten[k]).offsetHSL(0, 0, (r() - 0.5) * 0.03);
-            for (const [a, b] of [[k, j], [k, j + 1], [k + 1, j + 1], [k, j], [k + 1, j + 1], [k + 1, j]])
-            {
-                seite.push(...rand(a, b));
-                seitenfarben.push(c.r, c.g, c.b);
-            }
+            const a = j / segmente * Math.PI * 2;
+            const zacken = k > 6 ? (Math.sin(j * 0.7 + k) + Math.sin(j * 1.9 + k * 3)) * 0.45 : k > 2 ? Math.sin(j * 0.9 + k) * 0.07 : 0;
+            const q = Math.max(0, RADIUS - ein + (ein < RADIUS ? zacken : 0));
+            const rand = bodenhoehe(Math.cos(a) * RADIUS, Math.sin(a) * RADIUS) * Math.max(0, 1 - t / TIEFE);
+            seite.push(Math.cos(a) * q, rand - t - (k > 6 ? zacken : 0), Math.sin(a) * q);
+            if (k === profil.length - 1) continue;
+            const [e, f] = [k * segmente + j, k * segmente + (j + 1) % segmente];
+            index.push(e, f, e + segmente, f, f + segmente, e + segmente);
         }
     }
-    const schnitt = new THREE.BufferGeometry();
-    schnitt.setAttribute('position', new THREE.Float32BufferAttribute(seite, 3));
-    schnitt.setAttribute('color', new THREE.Float32BufferAttribute(seitenfarben, 3));
+    const schnitt = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(seite, 3));
+    schnitt.setIndex(index);
     schnitt.computeVertexNormals();
-    gruppe.add(new THREE.Mesh(schnitt, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+    gruppe.add(new THREE.Mesh(schnitt, bodenMaterial(`
+        float grob = wolkig(vOrt * 0.55), fein = wolkig(vOrt * 3.5);
+        float t = -vOrt.y + (grob - 0.5) * 1.3;
+        vec3 f = mix(vec3(0.09, 0.055, 0.03), vec3(0.2, 0.115, 0.06), smoothstep(0.6, 1.5, t));
+        f = mix(f, vec3(0.34, 0.205, 0.105), smoothstep(2.0, 3.0, t));
+        f = mix(f, vec3(0.25, 0.22, 0.2), smoothstep(4.0, 5.0, t));
+        f *= 0.55 + 0.9 * fein;
+        float stein = smoothstep(0.7, 0.76, rauschen(vOrt * vec3(1.5, 2.3, 1.5) + 4.0)) * smoothstep(0.9, 1.8, t);
+        f = mix(f, vec3(0.4, 0.36, 0.31) * (0.7 + 0.5 * fein), stein);
+        float wurzel = smoothstep(0.035, 0.0, abs(rauschen(vOrt * vec3(1.6, 0.55, 1.6)) - 0.5)) * smoothstep(2.6, 0.6, t);
+        f = mix(f, vec3(0.34, 0.25, 0.15), wurzel * 0.6);
+`, { side: THREE.DoubleSide })));
 
-    const halm = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-0.05, 0, 0, 0.05, 0, 0, 0.03, 0.6, 0.05, 0, 0, -0.05, 0, 0, 0.05, 0.06, 0.45, 0], 3));
-    halm.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
-    const gras = new THREE.InstancedMesh(halm, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 6000);
-    const o = new THREE.Object3D();
-    for (let i = 0; i < gras.count; i++)
+    const halme = [];
+    const normalen = [];
+    const spalten = [];
+    for (let k = 0; k <= 3; k++)
     {
-        const a = r() * Math.PI * 2;
-        const d = Math.sqrt(r()) * (RADIUS - 0.3);
-        o.position.set(Math.cos(a) * d, 0, Math.sin(a) * d);
-        o.position.y = bodenhoehe(o.position.x, o.position.z) - 0.05;
-        o.rotation.y = r() * 6.3;
-        o.scale.setScalar(0.6 + r() * 0.8);
-        o.updateMatrix();
-        gras.setMatrixAt(i, o.matrix);
-        gras.setColorAt(i, c.setHSL(0.23 + r() * 0.06, 0.55, 0.3 + r() * 0.12));
+        const t = k / 3;
+        for (const s of k < 3 ? [-1, 1] : [0])
+        {
+            halme.push(s * 0.026 * (1 - t * 0.55), t * 0.62, t * t * 0.2);
+            normalen.push(s * 0.35, 1, 0.25);
+        }
+        if (k < 2) spalten.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 1, k * 2 + 3, k * 2 + 2);
     }
-    gruppe.add(gras);
-    return { gruppe, boden, gras };
-}
-
-function artMaterial(d)
-{
-    const uniforms = { uZeit: { value: 0 }, uBlass: { value: 0 } };
-    const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: d.art === 'flug' ? THREE.DoubleSide : THREE.FrontSide });
+    spalten.push(4, 5, 6);
+    const halm = new THREE.BufferGeometry();
+    halm.setAttribute('position', new THREE.Float32BufferAttribute(halme, 3));
+    halm.setAttribute('normal', new THREE.Float32BufferAttribute(normalen, 3));
+    halm.setIndex(spalten);
+    const uniforms = { uZeit: { value: 0 }, uSonne: { value: SONNE } };
+    const material = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.7, envMapIntensity: 0.7 });
     material.onBeforeCompile = (s) => {
         Object.assign(s.uniforms, uniforms);
-        s.vertexShader = `attribute float fluegel;\nuniform float uZeit;\n${s.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
-            transformed.y += fluegel * abs(position.x) * sin(uZeit * ${(d.schlag ?? 0).toFixed(1)} + float(gl_InstanceID) * 1.7) * ${(d.ausschlag ?? 0).toFixed(2)};
-            ${d.art === 'pflanze' ? 'transformed.x += sin(uZeit * 1.3 + instanceMatrix[3].x * 0.4 + instanceMatrix[3].z * 0.3) * position.y * 0.035;' : ''}`);
-        s.fragmentShader = `uniform float uBlass;\n${s.fragmentShader}`.replace('#include <color_fragment>', `#include <color_fragment>
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15)) * 0.7 + 0.16), uBlass);`);
+        s.vertexShader = `varying float vHoch;\n${WIND}\n${s.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
+            vHoch = position.y / 0.62;
+            transformed += lokalerWind(instanceMatrix) * vHoch * vHoch * 0.3;`);
+        s.fragmentShader = `varying float vHoch;\n${GEGENLICHT}\n${s.fragmentShader}`
+            .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(0.28, 1.25, vHoch);')
+            .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
+            .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gegenlicht(diffuseColor.rgb, vViewPosition) * vHoch;');
     };
-    material.customProgramCacheKey = () => JSON.stringify([d.art, d.schlag, d.ausschlag]);
-    return { material, uniforms };
+    const gras = new THREE.InstancedMesh(halm, material, 36000);
+    gras.receiveShadow = true;
+    const o = new THREE.Object3D();
+    const c = new THREE.Color();
+    for (let i = 0; i < gras.count; i++)
+    {
+        let x;
+        let z;
+        do
+        {
+            const a = r() * Math.PI * 2;
+            const d = Math.sqrt(r()) * (RADIUS - 0.1);
+            x = Math.cos(a) * d;
+            z = Math.sin(a) * d;
+        } while (r() < waldanteil(x, z) * 0.82);
+        const fleck = 0.5 + 0.25 * Math.sin(x * 0.7 + Math.sin(z * 0.5) * 2) + 0.25 * Math.sin(z * 0.9 + x * 0.3);
+        o.position.set(x, bodenhoehe(x, z) - 0.03, z);
+        o.rotation.y = r() * 6.3;
+        o.scale.set(0.8 + r() * 0.6, 0.45 + fleck * 0.45 + r() * 0.4, 1);
+        o.scale.z = o.scale.x;
+        o.updateMatrix();
+        gras.setMatrixAt(i, o.matrix);
+        gras.setColorAt(i, c.setHSL(0.215 + r() * 0.05 + fleck * 0.04, 0.5 + r() * 0.15, 0.29 + r() * 0.1));
+    }
+    gruppe.add(gras);
+    return { gruppe, boden, gras, uniforms };
+}
+
+function artMaterial(id, d, laub)
+{
+    const uniforms = { uZeit: { value: 0 }, uBlass: { value: 0 }, uLaub: { value: laub }, uSonne: { value: SONNE } };
+    const material = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: id === 'hummel' });
+    const tief = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
+    const nr = 'float(gl_InstanceID)';
+    const bewegung = {
+        flug: `
+            float gleiten = ${id === 'kohlmeise' ? `smoothstep(-0.35, 0.15, sin(uZeit * 1.1 + ${nr} * 2.4))` : '1.0'};
+            float spanne = abs(position.x);
+            float winkel = merkmal.x * (sin(uZeit * ${d.schlag?.toFixed(1)} + ${nr} * 1.7 - spanne * 1.1) * ${d.ausschlag?.toFixed(2)} * gleiten + 0.14);
+            transformed.xy = mix(transformed.xy, vec2(sign(position.x) * cos(winkel) * spanne, position.y + sin(winkel) * spanne), merkmal.x);
+            transformed.y -= (1.0 - merkmal.x) * sin(uZeit * ${d.schlag?.toFixed(1)} + ${nr} * 1.7) * gleiten * ${id === 'hummel' ? '0.0' : '0.05'};`,
+        pflanze: id === 'pilze' ? '' : id === 'eiche' ? `
+            float h = max(0.0, position.y - 1.0) / 5.0;
+            transformed += lokalerWind(instanceMatrix) * h * h * 0.22;
+            transformed += merkmal.y * 0.035 * sin(uZeit * vec3(2.3, 2.9, 2.6) + position.zxy * 4.0 + instanceMatrix[3].x);` : `
+            transformed += lokalerWind(instanceMatrix) * position.y * position.y * 0.2;`,
+        boden: `
+            transformed.x *= 1.0 + 0.09 * sin(uZeit * 1.7 + ${nr} + position.x * 2.0);
+            transformed.y += sin(position.x * 4.5 - uZeit * 1.5 + ${nr} * 2.0) * 0.09;`,
+        krabbel: `transformed.y += sin(uZeit * 9.0 + ${nr}) * 0.008;`,
+    }[d.art];
+    const kopf = `attribute vec4 merkmal;\nattribute float variante;\nattribute vec4 exemplar;\nvarying vec4 vMerkmal;\nvarying vec2 vBlatt;\nvarying vec3 vOrt;\n${WIND}\n`;
+    const ecke = `#include <begin_vertex>
+        vMerkmal = merkmal;
+        vBlatt = uv;
+        vOrt = position;
+        ${bewegung}
+        ${id === 'blumen' ? 'if (abs(variante - exemplar.w) > 0.5) transformed = vec3(0.0);' : ''}`;
+    const luecken = `if (vMerkmal.y > 0.5 && texture2D(uLaub, vBlatt).a < 0.4) discard;\n#include <alphatest_fragment>`;
+    material.onBeforeCompile = (s) => {
+        Object.assign(s.uniforms, uniforms);
+        s.vertexShader = (kopf + s.vertexShader)
+            .replace('#include <begin_vertex>', ecke)
+            .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb *= mix(vec3(1.0), exemplar.rgb, merkmal.w);');
+        s.fragmentShader = `uniform float uBlass;\nuniform sampler2D uLaub;\nvarying vec4 vMerkmal;\nvarying vec2 vBlatt;\nvarying vec3 vOrt;\n${RAUSCHEN}\n${GEGENLICHT}\n${s.fragmentShader}`
+            .replace('#include <color_fragment>', `#include <color_fragment>
+                if (vMerkmal.y > 0.5) { vec4 b = texture2D(uLaub, vBlatt); diffuseColor.rgb *= b.rgb / max(b.a, 0.3) * 1.25; }
+                else diffuseColor.rgb *= 0.8 + 0.4 * rauschen(vOrt * ${id === 'eiche' ? 'vec3(9.0, 2.0, 9.0)' : 'vec3(38.0)'});
+                diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15)) * 0.7 + 0.09), uBlass);`)
+            .replace('#include <alphatest_fragment>', luecken)
+            .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vMerkmal.z;')
+            .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif (vMerkmal.y > 0.1) normal = normalize(vNormal);')
+            .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += gegenlicht(diffuseColor.rgb, vViewPosition) * ${id === 'eiche' ? 'vMerkmal.y * 0.7' : ['blumen', 'blattlaus'].includes(id) ? '0.6' : 'vMerkmal.x * 0.4'};`);
+    };
+    tief.onBeforeCompile = (s) => {
+        Object.assign(s.uniforms, uniforms);
+        s.vertexShader = (kopf + s.vertexShader).replace('#include <begin_vertex>', ecke);
+        s.fragmentShader = `uniform sampler2D uLaub;\nvarying vec4 vMerkmal;\nvarying vec2 vBlatt;\n${s.fragmentShader}`.replace('#include <alphatest_fragment>', luecken);
+    };
+    material.customProgramCacheKey = tief.customProgramCacheKey = () => id;
+    return { material, tief, uniforms };
 }
 
 function platziere(id, d, i, r)
@@ -177,9 +291,9 @@ function flugbahn(p, d, t, ziel)
 {
     const s = t * d.tempo + p.phase;
     ziel.set(
-        p.pos.x + Math.sin(s) * 3 + Math.sin(s * 2.3 + p.dreh) * 0.9,
+        p.pos.x + Math.sin(s) * d.kreis + Math.sin(s * 2.3 + p.dreh) * 0.9,
         0,
-        p.pos.z + Math.cos(s * 0.83 + p.dreh) * 3 + Math.sin(s * 1.9) * 0.9,
+        p.pos.z + Math.cos(s * 0.83 + p.dreh) * d.kreis + Math.sin(s * 1.9) * 0.9,
     );
     const zuWeit = Math.hypot(ziel.x, ziel.z) / (RADIUS - 1.5);
     if (zuWeit > 1) { ziel.x /= zuWeit; ziel.z /= zuWeit; }
@@ -187,20 +301,45 @@ function flugbahn(p, d, t, ziel)
     return ziel;
 }
 
+// Hummeln fliegen reihum die Blüten ihrer Umgebung an und verweilen dort. Rückgabe: Blickrichtung.
+function bluetenflug(p, d, t, ziel)
+{
+    const s = t * d.tempo + p.phase;
+    const k = Math.floor(s);
+    const [vor, a, b] = [-1, 0, 1].map((n) => p.blueten[(k + n + p.blueten.length) % p.blueten.length]);
+    const f = THREE.MathUtils.smootherstep(s - k, 0, 0.5);
+    ziel.lerpVectors(a, b, f);
+    ziel.y += Math.sin(f * Math.PI) * 0.9 + Math.sin(s * 19) * 0.05;
+    ziel.x += Math.sin(s * 13) * 0.07;
+    ziel.z += Math.cos(s * 11) * 0.07;
+    const richtung = (von, zu) => Math.atan2(zu.x - von.x, zu.z - von.z);
+    const alt = richtung(vor, a);
+    const dreh = richtung(a, b) - alt;
+    return alt + Math.atan2(Math.sin(dreh), Math.cos(dreh)) * THREE.MathUtils.smoothstep(s - k, 0, 0.14);
+}
+
 function baueHimmel()
 {
     return new THREE.Mesh(new THREE.SphereGeometry(180, 32, 16), new THREE.ShaderMaterial({
         side: THREE.BackSide,
         depthWrite: false,
+        uniforms: { uSonne: { value: SONNE } },
         vertexShader: 'varying vec3 vP; void main() { vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: `varying vec3 vP;
+            uniform vec3 uSonne;
+            ${RAUSCHEN}
             void main() {
                 float h = vP.y;
-                vec3 c = mix(vec3(0.95, 0.62, 0.42), vec3(0.62, 0.45, 0.55), smoothstep(-0.12, 0.22, h));
-                c = mix(c, vec3(0.20, 0.23, 0.42), smoothstep(0.15, 0.75, h));
-                c = mix(c, vec3(0.30, 0.27, 0.40), smoothstep(-0.05, -0.7, h));
-                float sonne = max(dot(vP, normalize(vec3(-0.75, 0.2, -0.62))), 0.0);
-                c += vec3(1.0, 0.62, 0.28) * (pow(sonne, 9.0) * 0.4 + pow(sonne, 220.0) * 0.7);
+                vec3 c = mix(vec3(0.80, 0.33, 0.13), vec3(0.30, 0.17, 0.25), smoothstep(-0.12, 0.16, h));
+                c = mix(c, vec3(0.055, 0.085, 0.21), smoothstep(0.12, 0.8, h));
+                c = mix(c, vec3(0.055, 0.05, 0.115), smoothstep(-0.03, -0.5, h));
+                float sonne = max(dot(vP, uSonne), 0.0);
+                c += vec3(1.0, 0.5, 0.18) * pow(sonne, 6.0) * 0.45;
+                vec3 w = vec3(vP.x, vP.y * 3.6, vP.z) * 5.0;
+                float dichte = smoothstep(0.46, 0.66, wolkig(w + wolkig(w * 1.7) * 0.9)) * smoothstep(-0.45, -0.1, h);
+                vec3 wolke = mix(vec3(0.30, 0.21, 0.29), vec3(1.15, 0.62, 0.38), smoothstep(0.35, 0.0, h - 0.02) * 0.65 + pow(sonne, 4.0) * 0.5);
+                c = mix(c, wolke, dichte * 0.75);
+                c += vec3(6.0, 3.6, 1.7) * smoothstep(0.9988, 0.9994, sonne) * (1.0 - dichte * 0.8);
                 gl_FragColor = vec4(c, 1.0);
             }`,
     }));
@@ -215,7 +354,7 @@ function baueVerbindung(v)
     const mitte = a.clone().lerp(b, 0.5).addScaledVector(quer, 1.6);
     mitte.y += 2 + a.distanceTo(b) * 0.22;
     const kurve = new THREE.QuadraticBezierCurve3(a, mitte, b);
-    const farbe = v.typ === 'foerdert' ? '#ffe28a' : '#ff7f66';
+    const farbe = v.typ === 'foerdert' ? '#ffc02e' : '#ff4a2e';
     const material = new THREE.MeshBasicMaterial({ color: farbe, transparent: true, opacity: 0, depthWrite: false, depthTest: false });
     const gruppe = new THREE.Group();
     if (v.typ === 'foerdert') gruppe.add(new THREE.Mesh(new THREE.TubeGeometry(kurve, 40, 0.07, 5), material));
@@ -236,43 +375,83 @@ function baueVerbindung(v)
 
 export function erzeugeSzene(canvas, marken, beiAuswahl)
 {
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.autoUpdate = false;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
     const szene = new THREE.Scene();
-    szene.fog = new THREE.Fog('#b98c86', 60, 150);
+    szene.fog = new THREE.Fog('#a8736a', 55, 190);
     const kamera = new THREE.PerspectiveCamera(42, 1, 0.5, 400);
     kamera.position.set(7, 19, 59);
     const steuerung = new OrbitControls(kamera, canvas);
     steuerung.target.set(0, 1.5, 0);
     Object.assign(steuerung, { enableDamping: true, minDistance: 9, maxDistance: 85, maxPolarAngle: Math.PI * 0.56, enablePan: false });
 
-    szene.add(baueHimmel());
-    szene.add(new THREE.HemisphereLight('#c9c4f0', '#7a6a4a', 2.1));
-    const sonne = new THREE.DirectionalLight('#ffc48a', 3.2);
-    sonne.position.set(-34, 24, 14);
+    // Der Himmel steht still: einmal in eine Würfeltextur zeichnen statt in jedem Bild neu berechnen.
+    const nurHimmel = new THREE.Scene().add(baueHimmel());
+    const wuerfel = new THREE.WebGLCubeRenderTarget(1024, { type: THREE.HalfFloatType });
+    new THREE.CubeCamera(1, 300, wuerfel).update(renderer, nurHimmel);
+    szene.background = wuerfel.texture;
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    szene.environment = pmrem.fromScene(nurHimmel, 0.03).texture;
+    szene.environmentIntensity = 0.85;
+    pmrem.dispose();
+    szene.add(new THREE.HemisphereLight('#aebdf0', '#6b5638', 0.75));
+    const sonne = new THREE.DirectionalLight('#ffb577', 4.6);
+    sonne.position.copy(SONNE).multiplyScalar(50);
     sonne.castShadow = true;
     sonne.shadow.mapSize.set(2048, 2048);
-    Object.assign(sonne.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 5, far: 90 });
-    sonne.shadow.normalBias = 0.12;
+    Object.assign(sonne.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 5, far: 95 });
+    sonne.shadow.normalBias = 0.06;
+    sonne.shadow.radius = 2.5;
     szene.add(sonne);
 
+    // Schwaches Himmelslicht aus Blickrichtung, sonst läge der Erdschnitt mit den Regenwürmern im Dunkeln.
+    const aufheller = new THREE.DirectionalLight('#c9cdf5', 1.5);
+    szene.add(aufheller);
+
+    // Mehrfachabtastung glättet Halme und Fühler, auch durch die Nachbearbeitung hindurch.
+    const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { format: THREE.RGBFormat, type: THREE.UnsignedInt101111Type, samples: 4, resolveDepthBuffer: false }));
+    composer.addPass(new RenderPass(szene, kamera));
+    const schein = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.22, 0.6, 0.95);
+    composer.addPass(schein);
+    composer.addPass(new OutputPass());
+
+    const laub = laubTextur();
+    let blueten;
     const insel = baueInsel();
     szene.add(insel.gruppe);
 
     const gruppen = ARTEN.map(({ id }, nummer) => {
         const d = DARSTELLUNG[id];
         const r = zufall(100 + nummer);
-        const { material, uniforms } = artMaterial(d);
+        const { material, tief, uniforms } = artMaterial(id, d, laub);
         const mesh = new THREE.InstancedMesh(gestalt(id), material, d.anzahl * 2);
         mesh.frustumCulled = false;
-        mesh.castShadow = id === 'eiche';
+        mesh.castShadow = d.art === 'flug' || id === 'eiche';
+        mesh.receiveShadow = true;
+        mesh.customDepthMaterial = tief;
         const plaetze = Array.from({ length: d.anzahl * 2 }, (_, i) => platziere(id, d, i, r));
-        if (id === 'blumen')
+        // Farbe und Blütenform je Exemplar
+        const exemplar = new Float32Array(plaetze.length * 4);
+        const c = new THREE.Color();
+        for (let i = 0; i < plaetze.length; i++)
         {
-            const c = new THREE.Color();
-            for (let i = 0; i < plaetze.length; i++) mesh.setColorAt(i, c.set(BLUETEN[Math.floor(r() * BLUETEN.length)]));
+            const form = Math.floor(r() ** 1.3 * 3);
+            if (id === 'blumen') c.set(BLUETEN[form][Math.floor(r() * 3)]);
+            else c.setRGB(0.85 + r() * 0.45, 0.85 + r() * 0.25, 0.7 + r() * 0.3);
+            exemplar.set([c.r, c.g, c.b, form], i * 4);
+        }
+        mesh.geometry.setAttribute('exemplar', new THREE.InstancedBufferAttribute(exemplar, 4));
+        if (id === 'blumen') blueten = plaetze.slice(0, 140).map((p) => p.pos.clone().setY(p.pos.y + p.groesse + 0.28));
+        if (id === 'hummel')
+        {
+            for (const p of plaetze)
+            {
+                const start = blueten[Math.floor(r() * blueten.length)];
+                p.blueten = blueten.toSorted((a, b) => a.distanceTo(start) - b.distanceTo(start)).slice(0, 7).sort(() => r() - 0.5);
+            }
         }
         szene.add(mesh);
         return { id, d, mesh, uniforms, plaetze, gezeigt: 1, gezeichnet: -1, ort: new THREE.Vector3(...d.ort), marke: marken[id] };
@@ -283,6 +462,8 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
     const wenigBewegung = window.matchMedia('(prefers-reduced-motion: reduce)');
     const o = new THREE.Object3D();
     const voraus = new THREE.Vector3();
+    const richtung = new THREE.Vector3();
+    const danach = new THREE.Vector3();
     const projiziert = new THREE.Vector3();
     const feucht = new THREE.Color();
     let breite = 1;
@@ -291,7 +472,10 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
     let uhr = 0;
     let bewegung = 0;
     let blickziel = null;
-    let schattenBei = -1;
+    let aufloesung = Math.min(window.devicePixelRatio, 1.5);
+    // Die ersten Bilder zählen nicht, da übersetzt der Browser noch Shader.
+    let bilder = -60;
+    let bilderzeit = 0;
 
     function setzeExemplare(g)
     {
@@ -307,14 +491,23 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
             o.rotation.set(0, p.dreh, 0);
             if (d.art === 'flug')
             {
-                flugbahn(p, d, bewegung, o.position);
-                o.lookAt(flugbahn(p, d, bewegung + 0.12, voraus));
+                if (p.blueten) o.rotation.y = bluetenflug(p, d, bewegung, o.position);
+                else
+                {
+                    flugbahn(p, d, bewegung, o.position);
+                    o.lookAt(flugbahn(p, d, bewegung + 0.12, voraus));
+                    // In die Kurve legen: Richtungsänderung bis zum übernächsten Punkt
+                    richtung.subVectors(voraus, o.position);
+                    flugbahn(p, d, bewegung + 0.4, danach).sub(voraus);
+                    const kurve = Math.atan2(richtung.z * danach.x - richtung.x * danach.z, richtung.x * danach.x + richtung.z * danach.z);
+                    o.rotateZ(THREE.MathUtils.clamp(-kurve * 2.2, -0.9, 0.9));
+                }
             }
             else if (d.art === 'krabbel')
             {
                 const a = bewegung * 0.12 + p.phase;
                 o.position.set(p.pos.x + Math.cos(a) * 1.2, 0, p.pos.z + Math.sin(a) * 1.2);
-                o.position.y = bodenhoehe(o.position.x, o.position.z) + 0.22;
+                o.position.y = bodenhoehe(o.position.x, o.position.z) + 0.36;
                 o.rotation.y = -a;
             }
             else
@@ -330,11 +523,6 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
         mesh.instanceMatrix.needsUpdate = true;
         // three.js merkt sich die Hülle für Raycasts; sie gilt nur für die alte Anzahl.
         mesh.boundingSphere = null;
-        if (g.id === 'eiche' && Math.abs(schattenBei - g.gezeigt) > 0.02)
-        {
-            schattenBei = g.gezeigt;
-            renderer.shadowMap.needsUpdate = true;
-        }
     }
 
     function aufBildschirm(v)
@@ -384,7 +572,11 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
     {
         breite = canvas.clientWidth;
         hoehe = canvas.clientHeight;
+        renderer.setPixelRatio(aufloesung);
         renderer.setSize(breite, hoehe, false);
+        composer.setPixelRatio(aufloesung);
+        composer.setSize(breite, hoehe);
+        schein.setSize(breite * aufloesung / 2, hoehe * aufloesung / 2);
         kamera.aspect = breite / hoehe;
         kamera.fov = breite < hoehe ? 62 : breite < 1200 ? 52 : 42;
         // Die Szene sitzt in der Mitte der freien Fläche, nicht unter Leisten und Karten.
@@ -419,8 +611,20 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
         zeichne(dt, modell, { auswahl, alleLinien, pausiert })
         {
             uhr += dt;
+            // Schwache Grafik: lieber etwas weicher als ruckelig.
+            if (++bilder > 0) bilderzeit += dt;
+            if (bilder === 60)
+            {
+                if (bilderzeit > 60 / 46 && aufloesung > 0.7)
+                {
+                    aufloesung = Math.max(0.7, aufloesung * 0.85);
+                    groesse();
+                }
+                bilder = bilderzeit = 0;
+            }
             const ruhig = wenigBewegung.matches;
             if (!pausiert) bewegung += dt * (ruhig ? 0.15 : 1);
+            renderer.shadowMap.needsUpdate = bilder % 2 === 0;
             for (const g of gruppen)
             {
                 const ziel = modell.bestand[g.id];
@@ -429,6 +633,7 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
                 g.uniforms.uBlass.value = Math.min(1, Math.max(0, (0.85 - g.gezeigt) / 0.65));
                 setzeExemplare(g);
             }
+            insel.uniforms.uZeit.value = ruhig ? 0 : bewegung;
             const nass = Math.min(1, modell.regler.feuchtigkeit / 45);
             insel.boden.material.color.lerp(feucht.setRGB(1.75 - 0.75 * nass, 1.2 - 0.2 * nass, 0.8 + 0.2 * nass), 1 - Math.exp(-dt * 2));
             insel.gras.material.color.copy(insel.boden.material.color);
@@ -456,7 +661,8 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
                 if (steuerung.target.distanceTo(blickziel) < 0.05) blickziel = null;
             }
             steuerung.update();
-            renderer.render(szene, kamera);
+            aufheller.position.copy(kamera.position);
+            composer.render(dt);
             for (const g of gruppen)
             {
                 const p = aufBildschirm(g.ort);

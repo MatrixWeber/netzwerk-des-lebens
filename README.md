@@ -11,13 +11,14 @@ npm run dev     # Entwicklung auf http://127.0.0.1:8099
 npm test        # Gleichgewicht, Kettenreaktionen, Eingriffe
 ```
 
-Benötigt einen aktuellen Browser mit WebGL 2.
+Benötigt einen aktuellen Browser mit WebGL 2. Auf schwacher Grafik senkt die App von selbst die Auflösung der 3D-Ansicht.
 
 ## Aufbau
 
 - `src/arten.js`: Arten, Verbindungen, Umweltregler und Experimente. Texte und Stärken hier ändern, danach `npm test`.
 - `src/modell.js`: Simulation und Ereignisse, ohne Browser lauffähig
-- `src/szene.js`, `src/gestalten.js`: 3D-Darstellung
+- `src/szene.js`: Licht, Himmel, Boden, Wind und Bewegung
+- `src/gestalten.js`: Formen und Zeichnung der Arten, vollständig im Code erzeugt (keine fremden Modelle oder Bilder)
 - `src/main.js`: Bedienung
 
 Begriffe stehen in [GLOSSARY.md](GLOSSARY.md), die wichtigste Entscheidung in [ADR 0001](docs/adr/0001-bestaende-statt-individuen.md).
