@@ -18,9 +18,10 @@ Benötigt einen aktuellen Browser mit WebGL 2. Auf schwacher Grafik senkt die Ap
 - `src/arten.js`: Arten, Verbindungen, Umweltregler und Experimente. Texte und Stärken hier ändern, danach `npm test`.
 - `src/modell.js`: Simulation und Ereignisse, ohne Browser lauffähig
 - `src/szene.js`: Licht, Himmel, Boden, Wind und Bewegung
+- `src/stimmung.js`: Wolkenmeer, Pollen und Farbstimmung, reine Zierde
 - `src/fahrt.js`: Kamerafahrt „Als Eichhörnchen erleben“ (Bahn, Geschichte, Blicksprünge, Blinzeln)
 - `src/eichhoernchen.js`: Pfoten, Eichel, Vorrat im Bau und Habicht während der Kamerafahrt
-- `src/regen.js`: regelmäßige Schauer, Länge je nach Feuchtigkeit, dazwischen welken Gras und Blumen; ohne Wirkung auf das Modell
+- `src/regen.js`: regelmäßige Schauer, Länge je nach Feuchtigkeit, dazwischen welken Gras und Blumen; bleibt der Regen zu lange aus, verdursten die Arten
 - `src/gestalten.js`: Formen und Zeichnung der Arten, vollständig im Code erzeugt (keine fremden Modelle oder Bilder)
 - `src/main.js`: Bedienung
 

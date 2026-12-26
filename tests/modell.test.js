@@ -89,6 +89,43 @@ describe('Folgen', () => {
     });
 });
 
+describe('Regen', () => {
+    const mitWetter = (m, sekunden, tempo) => {
+        for (let s = 0; s < sekunden; s += 0.1) { m.wettern(0.1, tempo); m.vor(0.1 * tempo); }
+        return m;
+    };
+
+    it.each([40, 60, 80].flatMap((f) => [[f, 1], [f, 12]]))('hält das Netz bei %d %% Feuchtigkeit und %d-fachem Tempo stabil', (feuchtigkeit, tempo) => {
+        const m = new Modell();
+        m.setzeRegler('feuchtigkeit', feuchtigkeit);
+        expect(mitWetter(m, 400, tempo).log).toEqual([]);
+    });
+
+    it('lässt ohne Regen alle Arten nach und nach sterben und nennt den Grund', () => {
+        const m = new Modell();
+        m.setzeRegen('aus');
+        mitWetter(m, 300, 4);
+        for (const id of ids) expect(m.zustand[id], id).toBe('verschwunden');
+        expect(meldung(m, 'blumen', 'geschwaecht').text).toContain('zu lange nicht geregnet');
+        expect(m.log.find((e) => e.zustand === 'verschwunden').art).toBe('eiche');
+    });
+
+    it('rettet geschwächte Arten, wenn man ihn rechtzeitig einschaltet, auch in der Dürre', () => {
+        const m = new Modell();
+        m.setzeRegen('aus');
+        while (m.zustand.blumen === 'stabil') mitWetter(m, 1, 1);
+        m.setzeRegen('an');
+        mitWetter(m, 200, 1);
+        for (const id of ids) expect(m.zustand[id], id).toBe('stabil');
+
+        const d = new Modell();
+        d.starteExperiment('duerre');
+        d.setzeRegen('an');
+        mitWetter(d, 100, 4);
+        for (const id of ids) expect(d.zustand[id], id).not.toBe('verschwunden');
+    });
+});
+
 describe('Wiesenbild', () => {
     it('ist im Gleichgewicht saftig, ohne Hummeln teilweise und bei 5 °C fast ganz karg', () => {
         expect(kargheit(nach(520))).toBeCloseTo(0, 2);

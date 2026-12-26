@@ -70,6 +70,10 @@ _Avoid_: Gift, Chemie
 Die Belastung durch häufiges Mähen, Lärm und Licht.
 _Avoid_: Stress, Eingriffe
 
+**Regen**:
+Schauer, die von selbst kommen, sich aber auch ein- und ausschalten lassen. Bleiben sie zu lange aus, verdurstet auf Dauer jede **Art**.
+_Avoid_: Bewässerung, Wetter
+
 **Eingriff**:
 Eine Handlung des Nutzers, die den **Bestand** einer einzelnen **Art** direkt ändert: **Entfernen**, **Stärken** oder **Wiederansiedeln**.
 _Avoid_: Aktion, Störung

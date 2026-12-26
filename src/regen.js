@@ -14,7 +14,13 @@ export function regenstaerke(zeit, feuchtigkeit)
 // Durst der Pflanzen, 0 bis 1: wächst ohne Regen langsam, ein Schauer löscht ihn schnell.
 export function trockne(durst, regen, dt)
 {
-    return Math.max(0, Math.min(1, durst + dt * (regen > 0.1 ? -regen / 9 : 1 / 50)));
+    return Math.max(0, Math.min(1, durst + dt * (regen > 0.1 ? -regen / 9 : 1 / 60)));
+}
+
+// Anteil des Wassers, der nach langer Trockenheit fehlt. Zwischen gewöhnlichen Schauern bleibt er 0.
+export function wassermangel(regen, durst)
+{
+    return Math.max(0, (durst - 0.9) / 0.1) * (1 - regen);
 }
 
 export function baueRegen()

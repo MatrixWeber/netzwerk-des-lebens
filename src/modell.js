@@ -1,4 +1,5 @@
-import { ARTEN, EXPERIMENTE, RANG, REGLER, VERBINDUNGEN, ZUSTAENDE } from './arten.js';
+import { ARTEN, EXPERIMENTE, RANG, REGEN, REGLER, VERBINDUNGEN, ZUSTAENDE } from './arten.js';
+import { regenstaerke, trockne, wassermangel } from './regen.js';
 
 const SCHRITT = 0.25; // Wochen
 const GENUG = 0.8; // Ab diesem Bestand versorgt ein Partner die anderen vollständig.
@@ -26,6 +27,10 @@ function startwerte()
         gemeldet: Object.fromEntries(Object.entries(REGLER).map(([id, r]) => [id, r.start])),
         verlauf: Object.fromEntries(ARTEN.map(({ id }) => [id, [1]])),
         beiAbstieg: {},
+        regenModus: 'auto',
+        regenZeit: 0,
+        regen: 0,
+        durst: 0,
         log: [],
     };
 }
@@ -59,13 +64,18 @@ export class Modell
             return { schluessel: v.von, von: v.von, wert: wirkung * v.staerke, ursache: v.ursache, verbindung: v };
         });
         const { klima } = artVon[id];
+        const mangel = wassermangel(this.regen, this.durst);
+        const nass = Math.max(this.regler.feuchtigkeit * (1 - mangel), 60 * this.regen);
         for (const [regler, zuTief, zuHoch] of [['temperatur', 'es zu kalt ist', 'es zu heiß ist'], ['feuchtigkeit', 'es zu trocken ist', 'es zu nass ist']])
         {
             const [unten, oben, zuviel, zuwenig = zuviel] = klima[regler];
-            const wert = this.regler[regler];
+            const wert = regler === 'feuchtigkeit' ? nass : this.regler[regler];
             const verlust = Math.max((unten - wert) * zuwenig, (wert - oben) * zuviel, 0);
             liste.push({ schluessel: regler, wert: -verlust, ursache: wert < unten ? zuTief : zuHoch });
         }
+        // Ganz ohne Wasser verdurstet auf Dauer jede Art, auch wenn sie Trockenheit sonst gut verträgt.
+        const trocken = liste.at(-1);
+        if (mangel > 0) Object.assign(trocken, { wert: trocken.wert - mangel * 0.85, ursache: 'es zu lange nicht geregnet hat' });
         liste.push({ schluessel: 'pestizide', wert: -this.regler.pestizide / 100 * klima.pestizide, ursache: 'die Belastung durch Pestizide zu hoch ist' });
         liste.push({ schluessel: 'stoerungen', wert: -this.regler.stoerungen / 100 * klima.stoerungen, ursache: 'Mähen, Lärm und Licht zu stark stören' });
         return liste;
@@ -74,6 +84,22 @@ export class Modell
     staerksteBelastung(id)
     {
         return this.einfluesse(id).reduce((a, b) => (b.wert < a.wert ? b : a));
+    }
+
+    // Schauer laufen in echten Sekunden, damit sie bei 12-fachem Tempo nicht flackern.
+    wettern(sekunden, tempo = 1)
+    {
+        this.regenZeit += sekunden;
+        const { regenModus: modus, regler } = this;
+        this.regen = modus === 'auto' ? regenstaerke(this.regenZeit, regler.feuchtigkeit) : Number(modus === 'an');
+        this.durst = trockne(this.durst, this.regen, sekunden * (modus === 'aus' ? Math.max(2, tempo) : 1));
+    }
+
+    setzeRegen(modus)
+    {
+        if (modus === this.regenModus) return;
+        this.regenModus = modus;
+        this.melde({ eingriff: true, text: `Regen: ${REGEN[modus]}` });
     }
 
     vor(wochen)

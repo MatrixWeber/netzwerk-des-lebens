@@ -1,5 +1,6 @@
 // Silhouetten im Raster 24 × 24, gefüllt mit der Textfarbe.
 const PFADE = {
+    regen: '<path d="M12 1c4 6 7 9.500 7 14a7 7 0 0 1-14 0c0-4.500 3-8 7-14z"/>',
     blumen: '<path d="M11 14h2v9h-2z"/><path d="M12 19c1-3 4-4 7-3-1 3-4 4-7 3z"/><circle cx="12" cy="3.6" r="2.8"/><circle cx="16.4" cy="7" r="2.8"/><circle cx="14.8" cy="12" r="2.8"/><circle cx="9.2" cy="12" r="2.8"/><circle cx="7.6" cy="7" r="2.8"/>',
     eiche: '<path d="M10.5 13h3l1 10h-5z"/><circle cx="12" cy="6" r="5"/><circle cx="6.5" cy="10" r="4.2"/><circle cx="17.5" cy="10" r="4.2"/><circle cx="12" cy="11.5" r="4"/>',
     hummel: '<ellipse cx="8" cy="7" rx="3.4" ry="5" transform="rotate(-25 8 7)" opacity=".5"/><ellipse cx="14" cy="7" rx="3.4" ry="5" transform="rotate(20 14 7)" opacity=".5"/><path d="M3 15c0-4 3-6 5-6v12c-3 0-5-2-5-6zM9.5 9h3v12h-3zM14 9c3 0 5 2 5 6s-2 6-5 6z"/><circle cx="20" cy="14" r="2.6"/>',

@@ -1,6 +1,7 @@
 import './style.css';
-import { ARTEN, EXPERIMENTE, REGLER, VERBINDUNGEN, ZUSTAENDE } from './arten.js';
+import { ARTEN, EXPERIMENTE, REGEN, REGLER, VERBINDUNGEN, ZUSTAENDE } from './arten.js';
 import { artVon, Modell } from './modell.js';
+import { wassermangel } from './regen.js';
 import { symbol } from './symbole.js';
 import { erzeugeSzene } from './szene.js';
 
@@ -15,6 +16,7 @@ const TEMPI = [[0, '❚❚', 'Pause'], [1, '1×', 'Normales Tempo: eine Woche pr
 $('tempo').innerHTML = TEMPI.map(([t, text, titel]) => `<button type="button" data-tempo="${t}" aria-label="${titel}" title="${titel}">${text}</button>`).join('');
 $('artenliste').innerHTML = ARTEN.map(({ id, name }) => `<li><button type="button" data-art="${id}">${symbol(id)}<span class="name">${name}</span><span class="wert"></span><span class="siegel"></span></button></li>`).join('');
 $('marken').innerHTML = ARTEN.map(({ id, name }) => `<button type="button" class="marke" tabindex="-1" data-art="${id}"><span class="ring">${symbol(id)}<span class="siegel"></span></span><span class="schild">${name}</span></button>`).join('');
+$('regen').insertAdjacentHTML('beforeend', `<div class="gruppe">${symbol('regen')}<b>Regen</b>${Object.entries(REGEN).map(([id, name]) => `<button type="button" data-regen="${id}" aria-label="Regen: ${name}">${name}</button>`).join('')}</div>`);
 $('umwelt').insertAdjacentHTML('beforeend', Object.entries(REGLER).map(([id, r]) => `<label><span>${r.name}</span><output id="wert-${id}"></output><input type="range" id="${id}" data-regler="${id}" min="${r.min}" max="${r.max}" value="${r.start}">${r.hinweis ? `<small>${r.hinweis}</small>` : ''}</label>`).join(''));
 $('experimente').insertAdjacentHTML('beforeend', EXPERIMENTE.map(({ id, name }) => `<button type="button" data-experiment="${id}">${name}</button>`).join(''));
 
@@ -123,6 +125,9 @@ function aktualisiere()
         }
         marken[id].style.setProperty('--fuellung', `${Math.min(100, modell.bestand[id] * 100)}%`);
     }
+    const { regen, durst } = modell;
+    setzeText($('boden'), regen > 0.1 ? 'Es regnet' : wassermangel(regen, durst) > 0 ? 'Boden ausgetrocknet' : durst > 0.5 ? 'Boden trocken' : 'Boden feucht');
+    $('boden').classList.toggle('warnung', wassermangel(regen, durst) > 0);
     const moeglich = Boolean(szene?.fahrtMoeglich());
     $('eichhoernchen').disabled = !moeglich;
     setzeText($('eichhoernchen'), moeglich || !szene ? 'Als Eichhörnchen erleben' : 'Ohne Eichen kein Eichhörnchen');
@@ -175,6 +180,7 @@ function passeAnsichtAn()
 
 function zeigeRegler()
 {
+    for (const knopf of $('regen').querySelectorAll('button')) knopf.setAttribute('aria-pressed', String(knopf.dataset.regen === modell.regenModus));
     for (const [id, r] of Object.entries(REGLER))
     {
         $(id).value = modell.regler[id];
@@ -194,7 +200,7 @@ function neuStart(t)
 document.addEventListener('click', (e) => {
     const knopf = e.target.closest('button');
     if (!knopf) return;
-    const { art, tempo: t, experiment, eingriff } = knopf.dataset;
+    const { art, tempo: t, experiment, eingriff, regen } = knopf.dataset;
     if (art)
     {
         const ausListe = knopf.closest('#artenliste, #marken');
@@ -202,6 +208,12 @@ document.addEventListener('click', (e) => {
         if (knopf.closest('#karte')) $('karte').querySelector('h2').focus();
     }
     else if (t) setzeTempo(Number(t));
+    else if (regen)
+    {
+        modell.setzeRegen(regen);
+        zeigeRegler();
+        aktualisiere();
+    }
     else if (experiment)
     {
         modell.starteExperiment(experiment);
@@ -286,6 +298,7 @@ function bild(jetzt)
     // Nach einem Tabwechsel soll die Zeit nicht springen.
     const dt = Math.min(0.1, Math.max(0, (jetzt - zuletzt) / 1000));
     zuletzt = jetzt;
+    modell.wettern(ansicht.pausiert && $('fahrt').hidden ? 0 : dt, tempo);
     modell.vor(dt * tempo);
     if (jetzt >= naechsteAnzeige)
     {

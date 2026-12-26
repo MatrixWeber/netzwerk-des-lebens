@@ -212,13 +212,14 @@ function eiche()
     const ecke = new THREE.Vector3();
     const drehung = new THREE.Quaternion();
     const gruen = new THREE.Color();
-    for (let b = 0; b < 30; b++)
+    for (let b = 0; b < 38; b++)
     {
         // Sonnenblumenmuster verteilt die Astbüschel gleichmäßig über die Krone.
-        const h = 1 - (b + 0.5) / 30 * 1.6;
+        const h = 1 - (b + 0.5) / 38 * 1.5;
         const a = b * 2.4;
         const w = Math.sqrt(1 - h * h);
-        const ort = new THREE.Vector3(Math.cos(a) * w * 2.8, 10 + h * 2.8 + r() * 0.3, Math.sin(a) * w * 2.8);
+        const weite = 3 + 0.75 * Math.sin(a * 3 + h * 4) + r() * 0.5;
+        const ort = new THREE.Vector3(Math.cos(a) * w * weite, 9.9 + h * (2.2 + 0.25 * weite) + r() * 0.4, Math.sin(a) * w * weite);
         const start = [0, 6 + r() * 2.2, 0];
         const knie = [ort.x * 0.45, start[1] + (ort.y - start[1]) * 0.4, ort.z * 0.45];
         if (b % 2) teile.push(teil(strich(start, knie, 0.13, 0.08), '#5a4636', { rau: 0.95 }), teil(strich(knie, ort.toArray(), 0.08, 0.025), '#5a4636', { rau: 0.95 }));

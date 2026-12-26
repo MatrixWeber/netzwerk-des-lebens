@@ -114,6 +114,8 @@ export const REGLER = {
     stoerungen: { name: 'Störungen', einheit: '%', min: 0, max: 100, start: 0, hinweis: 'häufiges Mähen, Lärm und Licht' },
 };
 
+export const REGEN = { aus: 'Aus', auto: 'Automatisch', an: 'An' };
+
 export const EXPERIMENTE = [
     { id: 'hummeln', name: 'Hummeln verschwinden', entfernen: ['hummel'], regler: {} },
     { id: 'pestizide', name: 'Pestizid-Sommer', entfernen: [], regler: { pestizide: 85 } },

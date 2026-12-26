@@ -125,6 +125,16 @@ legend { padding: 0; margin-bottom: 5px; font-size: 16px; }
 #eichhoernchen { display: block; width: 100%; margin-top: 6px; padding: 5px 8px; border-radius: 3px; background: var(--moos); color: var(--papier); text-align: center; }
 #eichhoernchen:enabled:hover { background: var(--tinte); }
 #umwelt { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 20px; align-content: start; }
+#umwelt { position: relative; }
+#regen { position: absolute; top: -28px; right: 0; display: flex; align-items: center; gap: 10px; }
+#regen .gruppe { margin: 0; align-items: center; }
+#regen b { margin-right: 8px; }
+#regen .symbol { margin-right: 4px; color: #3d6690; }
+#regen button { padding: 1px 12px; margin-left: -1px; border: 1px solid var(--tinte); }
+#regen button:hover { background: var(--papier-dunkel); }
+#regen button[aria-pressed='true'] { background: #3d6690; color: var(--papier); }
+#boden { color: var(--tinte-matt); font-size: 15px; }
+#boden.warnung { color: var(--mohn); font-weight: 700; }
 #umwelt label { display: grid; grid-template-columns: 1fr auto; align-content: start; line-height: 1.2; }
 #umwelt small { grid-column: span 2; color: var(--tinte-matt); font-size: 13px; }
 #umwelt output { font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -151,6 +161,7 @@ dialog button { background: var(--tinte); color: var(--papier); }
 @media (max-width: 1240px) and (min-width: 901px) {
     .pult-inhalt { gap: 14px; padding-inline: 12px; }
     #umwelt { column-gap: 12px; }
+    #regen { position: static; grid-column: span 2; flex-wrap: wrap; gap: 2px 10px; }
 }
 @media (max-width: 900px) {
     header { top: 10px; left: 12px; }
@@ -165,6 +176,8 @@ dialog button { background: var(--tinte); color: var(--papier); }
     .pult-inhalt { flex-wrap: wrap; gap: 12px 20px; padding-top: 0; }
     #umwelt { flex: 1 1 100%; order: 3; }
     #umwelt input { margin-block: 8px; }
+    #regen { position: static; grid-column: span 2; flex-wrap: wrap; }
+    #regen button { padding-block: 6px; }
     #karte { top: auto; bottom: 12px; left: 12px; right: 12px; width: auto; max-height: 52dvh; z-index: 4; }
     .karte-offen #pult { visibility: hidden; }
 }

@@ -9,7 +9,8 @@ import { baueBegleiter } from './eichhoernchen.js';
 import { baueFahrt, BAU, DAUER, zurWiese } from './fahrt.js';
 import { kargheit } from './modell.js';
 import { gestalt, laubTextur, zufall } from './gestalten.js';
-import { baueRegen, regenstaerke, trockne } from './regen.js';
+import { baueStimmung } from './stimmung.js';
+import { baueRegen } from './regen.js';
 
 const RADIUS = 26;
 const TIEFE = 5;
@@ -91,7 +92,7 @@ function bodenMaterial(zeichnung, uniforms, optionen)
     material.onBeforeCompile = (s) => {
         Object.assign(s.uniforms, uniforms);
         s.vertexShader = `varying vec3 vOrt;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOrt = position;');
-        s.fragmentShader = `uniform float uKarg;\nvarying vec3 vOrt;\n${RAUSCHEN}\n${s.fragmentShader}`
+        s.fragmentShader = `uniform float uKarg;\nuniform float uDurst;\nvarying vec3 vOrt;\n${RAUSCHEN}\n${s.fragmentShader}`
             .replace('void main() {', `${RELIEF}\nvoid main() {`)
             .replace('#include <color_fragment>', `${zeichnung}
                 float nah = smoothstep(9.0, 2.0, length(vViewPosition));
@@ -123,6 +124,17 @@ function baueInsel()
         vec3 f = mix(vec3(0.045, 0.075, 0.018), vec3(0.10, 0.135, 0.032), grob);
         f = mix(f, mix(vec3(0.05, 0.034, 0.018), vec3(0.15, 0.085, 0.035), fein), wald * 0.8);
         f = mix(f, vec3(0.11, 0.075, 0.04), smoothstep(0.6, 0.75, grob) * 0.55);
+        // Ausgetrocknete Erde reißt in Schollen auf.
+        vec2 schief = vOrt.xz * 1.15 + (vec2(rauschen(vOrt * 2.3), rauschen(vOrt * 2.3 + 9.0)) - 0.5) * 0.9;
+        float d1 = 9.0, d2 = 9.0;
+        for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {
+            vec2 zelle = floor(schief) + vec2(a, b);
+            float w = distance(schief, zelle + vec2(streu(vec3(zelle, 1.0)), streu(vec3(zelle, 2.0))));
+            if (w < d1) { d2 = d1; d1 = w; } else d2 = min(d2, w);
+        }
+        float risse = smoothstep(0.5, 1.0, uDurst) * (1.0 - wald * 0.6);
+        f = mix(f, vec3(0.17, 0.115, 0.062), risse * 0.55);
+        f *= 1.0 - 0.8 * risse * smoothstep(0.09, 0.02, d2 - d1);
         f = mix(f, vec3(0.12, 0.09, 0.05), smoothstep(0.75, 0.35, grob + 0.4 - uKarg * 0.5) * uKarg * (1.0 - wald * 0.7)) * (0.65 + 0.7 * fein);
 `, uniforms));
     boden.receiveShadow = true;
@@ -192,7 +204,7 @@ function baueInsel()
             float fleck = 0.5 + 0.25 * sin(stelle.x * 0.55 + sin(stelle.y * 0.4) * 2.0) + 0.25 * sin(stelle.y * 0.7 - stelle.x * 0.25);
             float schwelle = los * 0.5 + fleck * 0.5;
             vDuerr = smoothstep(schwelle, schwelle + 0.25, uKarg * 1.25);
-            transformed *= 1.0 - vDuerr * (fract(los * 57.0) < 0.3 ? 1.0 : 0.12);
+            transformed *= 1.0 - vDuerr * (fract(los * 57.0) < 0.3 + 0.5 * smoothstep(0.85, 1.0, uDurst) ? 1.0 : 0.12);
             // Ohne Regen wird es nach und nach matt und strohig, erholt sich aber wieder.
             float matt = smoothstep(schwelle * 0.6, schwelle * 0.6 + 0.4, uDurst);
             transformed.y *= 1.0 - 0.28 * matt;
@@ -251,6 +263,10 @@ function artMaterial(id, d, laub)
             transformed.xy = mix(transformed.xy, vec2(sign(position.x) * cos(winkel) * spanne, position.y + sin(winkel) * spanne), merkmal.x);
             transformed.y -= (1.0 - merkmal.x) * sin(uZeit * ${d.schlag?.toFixed(1)} + ${nr} * 1.7) * gleiten * ${id === 'hummel' ? '0.0' : '0.05'};`,
         pflanze: id === 'pilze' ? '' : id === 'eiche' ? `
+            // Jede Krone ist anders breit und hoch.
+            float oben = smoothstep(5.5, 8.5, position.y);
+            transformed.xz *= 1.0 + oben * (exemplar.w * 0.16 - 0.06);
+            transformed.y += oben * (exemplar.w - 1.0) * 0.45 * (position.y - 7.0) / 4.0;
             float h = max(0.0, position.y - 1.0) / 10.5;
             transformed += lokalerWind(instanceMatrix) * h * h * 0.22;
             transformed += merkmal.y * 0.035 * sin(uZeit * vec3(2.3, 2.9, 2.6) + position.zxy * 4.0 + instanceMatrix[3].x);` : `
@@ -488,6 +504,8 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
     const schein = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.22, 0.6, 0.95);
     composer.addPass(schein);
     composer.addPass(new OutputPass());
+    const stimmung = baueStimmung(szene, RAUSCHEN);
+    composer.addPass(stimmung.farben);
 
     const laub = laubTextur();
     let blueten;
@@ -503,7 +521,11 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
         mesh.castShadow = d.art === 'flug' || id === 'eiche';
         mesh.receiveShadow = true;
         mesh.customDepthMaterial = tief;
-        const plaetze = Array.from({ length: d.anzahl * 2 }, (_, i) => platziere(id, d, i, r));
+        const plaetze = Array.from({ length: d.anzahl * 2 }, (_, i) => {
+            const p = platziere(id, d, i, r);
+            // Pflanzen fallen zur Inselmitte hin um, nicht über den Rand.
+            return Object.assign(p, { leben: i < d.anzahl ? 1 : 0, stirbt: i >= d.anzahl, kippachse: new THREE.Vector3(-p.pos.z, 0, p.pos.x).normalize() });
+        });
         // Farbe und Blütenform je Exemplar
         const exemplar = new Float32Array(plaetze.length * 4);
         const c = new THREE.Color();
@@ -525,7 +547,7 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
             }
         }
         szene.add(mesh);
-        return { id, d, mesh, uniforms, plaetze, gezeigt: 1, gezeichnet: -1, ort: new THREE.Vector3(...d.ort), marke: marken[id] };
+        return { id, d, mesh, uniforms, plaetze, gezeigt: 1, gezeichnet: -1, imWandel: false, ort: new THREE.Vector3(...d.ort), marke: marken[id] };
     });
     const verbindungen = VERBINDUNGEN.map(baueVerbindung);
     for (const { gruppe } of verbindungen) szene.add(gruppe);
@@ -552,41 +574,73 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
     let blickziel = null;
     let fahrt = null;
     let regen = 0;
-    let durst = 0;
     let aufloesung = Math.min(window.devicePixelRatio, 1.5);
     // Die ersten Bilder zählen nicht, da übersetzt der Browser noch Shader.
     let bilder = -60;
     let bilderzeit = 0;
 
-    function setzeExemplare(g)
+    // Fallen, liegen bleiben, vergehen. leben läuft dabei von 1 nach 0.
+    function stirb(p, d, i)
+    {
+        const t = 1 - p.leben;
+        const fall = Math.min(1, t * 1.9) ** 2;
+        if (d.art === 'pflanze') o.rotateOnWorldAxis(p.kippachse, fall * 1.5);
+        else if (d.art !== 'boden')
+        {
+            const grund = bodenhoehe(o.position.x, o.position.z) + 0.3;
+            o.position.y += (grund - o.position.y) * fall;
+            o.rotateZ((i % 2 ? 1 : -1) * Math.PI * Math.min(1, t * 1.9));
+        }
+        return 1 - THREE.MathUtils.smoothstep(t, 0.72, 1);
+    }
+
+    function setzeExemplare(g, dt, ruhig)
     {
         const { d, mesh, plaetze } = g;
         const ruhend = d.art === 'pflanze' || d.art === 'boden';
-        if (ruhend && g.gezeichnet === g.gezeigt) return;
+        if (ruhend && !g.imWandel && g.gezeichnet === g.gezeigt) return;
         g.gezeichnet = g.gezeigt;
         const sichtbar = g.gezeigt * d.anzahl;
-        mesh.count = Math.min(plaetze.length, Math.ceil(sichtbar));
+        g.imWandel = false;
+        let letzte = 0;
+        for (let i = 0; i < plaetze.length; i++)
+        {
+            const p = plaetze[i];
+            const lebt = i < sichtbar;
+            const ziel = lebt ? 1 : 0;
+            if (p.leben !== ziel)
+            {
+                g.imWandel = true;
+                if (!lebt && !p.stirbt) p.todeszeit = bewegung;
+                p.stirbt = !lebt;
+                p.leben = ruhig ? ziel : THREE.MathUtils.clamp(p.leben + dt * (lebt ? 1.2 : -1 / (g.id === 'eiche' ? 5 : 3)), 0, 1);
+            }
+            if (p.leben > 0) letzte = i + 1;
+        }
+        mesh.count = letzte;
         for (let i = 0; i < mesh.count; i++)
         {
             const p = plaetze[i];
+            // Sterbende halten auf ihrer Bahn an.
+            const zeit = p.stirbt ? p.todeszeit : bewegung;
             o.rotation.set(0, p.dreh, 0);
             if (d.art === 'flug')
             {
-                if (p.blueten) o.rotation.y = bluetenflug(p, d, bewegung, o.position);
+                if (p.blueten) o.rotation.y = bluetenflug(p, d, zeit, o.position);
                 else
                 {
-                    flugbahn(p, d, bewegung, o.position);
-                    o.lookAt(flugbahn(p, d, bewegung + 0.12, voraus));
+                    flugbahn(p, d, zeit, o.position);
+                    o.lookAt(flugbahn(p, d, zeit + 0.12, voraus));
                     // In die Kurve legen: Richtungsänderung bis zum übernächsten Punkt
                     richtung.subVectors(voraus, o.position);
-                    flugbahn(p, d, bewegung + 0.4, danach).sub(voraus);
+                    flugbahn(p, d, zeit + 0.4, danach).sub(voraus);
                     const kurve = Math.atan2(richtung.z * danach.x - richtung.x * danach.z, richtung.x * danach.x + richtung.z * danach.z);
                     o.rotateZ(THREE.MathUtils.clamp(-kurve * 2.2, -0.9, 0.9));
                 }
             }
             else if (d.art === 'krabbel')
             {
-                const a = bewegung * 0.12 + p.phase;
+                const a = zeit * 0.12 + p.phase;
                 o.position.set(p.pos.x + Math.cos(a) * 1.2, 0, p.pos.z + Math.sin(a) * 1.2);
                 o.position.y = bodenhoehe(o.position.x, o.position.z) + 0.36;
                 o.rotation.y = -a;
@@ -598,7 +652,8 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
             }
             // Aus der Nähe wären die vergrößerten Tiere so groß wie das Eichhörnchen selbst.
             const klein = fahrt && (d.art === 'flug' || d.art === 'krabbel') ? 0.4 : 1;
-            o.scale.setScalar(p.groesse * klein * Math.min(1, sichtbar - i));
+            const rest = p.stirbt ? stirb(p, d, i) : THREE.MathUtils.smoothstep(p.leben, 0, 1);
+            o.scale.setScalar(Math.max(1e-4, p.groesse * klein * rest));
             o.updateMatrix();
             mesh.setMatrixAt(i, o.matrix);
         }
@@ -760,7 +815,7 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
             if (fahrt) fahre(dt, ruhig);
             const schritt = pausiert && !fahrt ? 0 : dt * (ruhig ? 0.15 : 1);
             bewegung += schritt;
-            durst = trockne(durst, regen, schritt);
+            const { durst } = modell;
             renderer.shadowMap.needsUpdate = bilder % 2 === 0;
             for (const g of gruppen)
             {
@@ -770,16 +825,20 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
                 g.uniforms.uBlass.value = Math.min(1, Math.max(0, (0.85 - g.gezeigt) / 0.65));
                 if (g.id === 'blumen') g.uniforms.uDurst.value = durst;
                 if (g.id === 'eiche') g.uniforms.uKahl.value = Math.min(1, Math.max(0, (1 - g.gezeigt) * 2.5));
-                setzeExemplare(g);
+                setzeExemplare(g, dt, ruhig);
             }
             insel.uniforms.uKarg.value += (kargheit(modell) - insel.uniforms.uKarg.value) * (1 - Math.exp(-dt * 2));
             insel.uniforms.uDurst.value = durst;
             insel.uniforms.uZeit.value = ruhig ? 0 : bewegung;
             const nass = Math.min(1, modell.regler.feuchtigkeit / 45) * (1 - 0.35 * durst);
-            regen += (regenstaerke(bewegung, modell.regler.feuchtigkeit) - regen) * (1 - Math.exp(-dt * 1.5));
+            regen += (modell.regen - regen) * (1 - Math.exp(-dt * 1.5));
             schauer.zeichne(regen, bewegung, fahrt && kamera.position, ruhig);
+            stimmung.zeichne(ruhig ? 0 : bewegung, regen, durst, gruppen[0].gezeigt, !fahrt);
             sonne.intensity = 4.6 - 2.9 * regen;
-            szene.backgroundIntensity = 1 - 0.5 * regen;
+            szene.fog.color.setRGB(0.39 - 0.23 * regen, 0.17 - 0.03 * regen, 0.145 + 0.03 * regen);
+            szene.fog.near = 55 - 10 * regen;
+            szene.fog.far = 190 - 35 * regen;
+            szene.backgroundIntensity = 1 - 0.62 * regen;
             szene.environmentIntensity = 0.85 - 0.25 * regen;
             insel.boden.material.roughness = 0.95 - 0.45 * regen;
             insel.boden.material.color.lerp(feucht.setRGB(1.75 - 0.75 * nass, 1.2 - 0.2 * nass, 0.8 + 0.2 * nass).multiplyScalar(1 - 0.35 * regen), 1 - Math.exp(-dt * 2));
