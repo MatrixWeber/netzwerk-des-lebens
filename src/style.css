@@ -169,7 +169,7 @@ dialog button { background: var(--tinte); color: var(--papier); }
     #umwelt { column-gap: 12px; }
     #regen { position: static; grid-column: span 2; flex-wrap: wrap; gap: 2px 10px; }
 }
-@media (max-width: 900px) {
+@media (max-width: 900px), (max-height: 500px) and (orientation: landscape) {
     header { top: 10px; left: 12px; }
     h1 { font-size: 22px; }
     #links { top: 76px; left: 12px; right: 12px; bottom: auto; width: auto; flex-direction: row; align-items: flex-start; }
@@ -323,7 +323,7 @@ body:not(.kinder-an) .nur-kinder, .kinder-an :is(.nur-profi, #links, #pult, #kar
 #alter #stufen .symbol { width: 58px; height: 58px; }
 #alter .leise { background: none; color: var(--tinte); border: 0; text-decoration: underline; min-height: 44px; white-space: normal; }
 
-@media (max-width: 900px) {
+@media (max-width: 900px), (max-height: 500px) and (orientation: landscape) {
     .kinder-an header { right: 12px; }
     header .sprachwahl { position: fixed; top: 8px; right: 12px; margin: 0; min-height: 28px; }
     #ecke { top: 72px; right: auto; left: 12px; }
@@ -349,4 +349,35 @@ body:not(.kinder-an) .nur-kinder, .kinder-an :is(.nur-profi, #links, #pult, #kar
     #kinder .wahl .symbol { width: 40px; height: 40px; }
     #tafel { font-size: 18px; padding: 16px 18px; }
     #tafel h2 { font-size: 23px; }
+}
+@media (max-width: 360px) {
+    .kinder-an h1 { font-size: 19px; }
+    #kinder #werkzeuge { padding-inline: 4px; gap: 0; }
+    #kinder #werkzeuge button { padding-inline: 1px; font-size: 11px; }
+}
+/* Handy quer: Knöpfe an die Ränder, damit die Insel in der Mitte frei bleibt. */
+@media (max-height: 500px) and (orientation: landscape) {
+    body:not(.kinder-an) #links { flex-direction: column; right: auto; gap: 6px; max-height: calc(100dvh - 140px); overflow: auto; }
+    #links > details, #links > details[open] { flex: none; max-width: 300px; max-height: none; }
+    .kinder-an header { top: 8px; left: 12px; right: 12px; }
+    .kinder-an h1 { font-size: 20px; }
+    header .sprachwahl { position: fixed; top: 8px; right: 12px; margin: 0; min-height: 28px; }
+    #ecke { top: 68px; left: 12px; right: auto; flex-direction: column; align-items: flex-start; gap: 6px; }
+    #ecke button { min-height: 38px; padding-inline: 10px; font-size: 14px; }
+    #spiele { top: 46px; right: 12px; bottom: auto; left: auto; transform: none; grid-auto-flow: row; grid-auto-columns: auto; gap: 6px; width: clamp(128px, 19vw, 168px); }
+    #kinder #spiele button { grid-template-columns: 24px 1fr; align-items: center; justify-items: start; gap: 8px; width: auto; min-height: 44px; padding: 3px 10px; border-width: 2px; font-size: 14px; line-height: 1.1; text-align: left; }
+    #kinder #spiele .symbol { width: 24px; height: 24px; }
+    #werkzeuge { left: 12px; right: 12px; bottom: 8px; transform: none; justify-content: space-between; gap: 2px; padding: 4px 6px; }
+    #kinder #werkzeuge button { flex: 1; min-width: 0; min-height: 48px; padding: 2px 3px; gap: 0; font-size: 13px; white-space: nowrap; }
+    #kinder #werkzeuge .symbol { width: 24px; height: 24px; }
+    .waerme { flex: 2.4; }
+    #ruf { top: 68px; max-width: calc(100vw - 340px); }
+    #tafel { top: 8px; right: 12px; bottom: 8px; left: auto; width: min(400px, 52vw); max-width: none; margin: 0; transform: none; max-height: none; padding: 14px 18px; font-size: 17px; }
+    #tafel h2 { font-size: 22px; }
+    #kinder:has(#tafel:not([hidden])) :is(#spiele, #werkzeuge) { visibility: hidden; }
+    #kinder:has(#tafel:not([hidden])) #ecke button:not([data-kind='ton']) { display: none; }
+    .kinder-an .marke .schild { display: none; }
+    .kinder-an .ring { width: 42px; height: 42px; }
+    .kinder-an .ring .symbol { width: 25px; height: 25px; }
+    .kinder-an .marke .gesicht { width: 22px; height: 22px; right: -9px; top: -8px; }
 }

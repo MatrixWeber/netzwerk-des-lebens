@@ -184,7 +184,24 @@ function waehle(id)
 
 function passeAnsichtAn()
 {
+    const quer = window.innerHeight <= 500 && window.innerWidth > window.innerHeight;
+    if (quer && !kinder?.aktiv)
+    {
+        szene?.setzeVersatz(0, -0.03);
+        return;
+    }
+    if (quer)
+    {
+        szene?.setzeVersatz(kinder.tafelOffen ? Math.min(200, window.innerWidth * 0.26) : 0, kinder.tafelOffen ? 0 : 0.04);
+        return;
+    }
     const breit = window.innerWidth > 900;
+    // Hochkant liegt die freie Fläche zwischen Kopf und Spielknöpfen 42 px über der Bildmitte.
+    if (kinder?.aktiv && !breit && !kinder.tafelOffen)
+    {
+        szene?.setzeVersatz(0, 42 / window.innerHeight);
+        return;
+    }
     szene?.setzeVersatz(!breit ? 0 : kinder?.aktiv ? (kinder.tafelOffen ? 130 : -40) : ansicht.auswahl ? 20 : -130, kinder?.aktiv && kinder.tafelOffen ? 0.13 : 0);
 }
 
@@ -290,7 +307,7 @@ $('umwelt').addEventListener('change', (e) => {
 });
 $('alle-linien').addEventListener('change', (e) => { ansicht.alleLinien = e.target.checked; });
 
-if (window.innerWidth <= 900) for (const id of ['arten', 'ereignisse', 'pult']) $(id).open = false;
+if (window.innerWidth <= 900 || window.innerHeight <= 500) for (const id of ['arten', 'ereignisse', 'pult']) $(id).open = false;
 
 let szene = null;
 try

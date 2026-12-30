@@ -12,6 +12,7 @@ import { kargheit } from './modell.js';
 import { gestalt, laubTextur, zufall } from './gestalten.js';
 import { baueStimmung } from './stimmung.js';
 import { baueInsektenflug } from './insektenflug.js';
+import { entzerre } from './marken.js';
 import { baueRegen } from './regen.js';
 
 const RADIUS = 26;
@@ -800,7 +801,8 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
         composer.setSize(breite, hoehe);
         schein.setSize(breite * aufloesung / 2, hoehe * aufloesung / 2);
         kamera.aspect = breite / hoehe;
-        kamera.fov = breite < hoehe ? 62 : breite < 1200 ? 52 : 42;
+        // Hochkant bestimmt die Breite den Bildwinkel, damit die ganze Insel zu sehen ist.
+        kamera.fov = breite < hoehe ? Math.max(62, THREE.MathUtils.radToDeg(2 * Math.atan((breite < 340 ? 0.44 : 0.36) * hoehe / breite))) : hoehe <= 500 ? 58 : breite < 1200 ? 52 : 42;
         insel.gras.count = fahrt ? HALME + HALME_NAH : HALME;
         kamera.near = fahrt ? 0.04 : 0.5;
         if (fahrt)
@@ -810,7 +812,7 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
             return;
         }
         // Die Szene sitzt in der Mitte der freien Fläche, nicht unter Leisten und Karten.
-        kamera.setViewOffset(breite, hoehe, versatz, breite > 900 ? hoehe * 0.075 : hoehe * anheben, breite, hoehe);
+        kamera.setViewOffset(breite, hoehe, versatz, breite > 900 && hoehe > 500 ? hoehe * 0.075 : hoehe * anheben, breite, hoehe);
     }
     const eichen = gruppen.find((g) => g.id === 'eiche');
     const fahrtMoeglich = () => eichen.gezeigt * eichen.d.anzahl >= HEIMATBAUM + 1;
@@ -971,12 +973,18 @@ export function erzeugeSzene(canvas, marken, beiAuswahl)
             else aufheller.position.copy(kamera.position);
             composer.render(dt);
             if (fahrt) return;
-            for (const g of gruppen)
-            {
-                const p = aufBildschirm(g.ort);
-                g.marke.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -50%)`;
-                g.marke.style.visibility = p.vorn ? 'visible' : 'hidden';
-            }
+            const orte = gruppen.map((g) => ({ g, ...aufBildschirm(g.ort), b: g.marke.offsetWidth, h: g.marke.offsetHeight }));
+            for (const { g, vorn } of orte) g.marke.style.visibility = vorn ? 'visible' : 'hidden';
+            const sichtbar = orte.filter((p) => p.vorn);
+            const f = 1 - Math.exp(-dt * 10);
+            entzerre(sichtbar, breite).forEach((ziel, i) => {
+                const { g, x, y } = sichtbar[i];
+                // Nur das Ausweichen wird geglättet, der Kamera folgen die Marken sofort.
+                g.weiche ??= { x: ziel.x - x, y: ziel.y - y };
+                g.weiche.x += (ziel.x - x - g.weiche.x) * f;
+                g.weiche.y += (ziel.y - y - g.weiche.y) * f;
+                g.marke.style.transform = `translate(${(x + g.weiche.x).toFixed(1)}px, ${(y + g.weiche.y).toFixed(1)}px) translate(-50%, -50%)`;
+            });
         },
     };
 }
